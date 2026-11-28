@@ -45,7 +45,7 @@ namespace banggame {
         for (card_ptr slot : cube_slots(target)) {
             if (auto value = slot->get_tag_value(tag_type::penalty)) {
                 if (*value < 0 && slot->num_cubes() <= 1) {
-                    return bot_suggestion::evaluate_attack(origin, target);
+                    return bot_suggestion::evaluate_attack(origin, target, 2);
                 }
             }
         }

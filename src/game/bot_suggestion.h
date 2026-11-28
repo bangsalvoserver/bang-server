@@ -21,7 +21,7 @@ namespace banggame::bot_suggestion {
 
     bool is_target_friend(const_player_ptr origin, const_player_ptr target);
 
-    int evaluate_attack(const_player_ptr origin, const_player_ptr target);
+    int evaluate_attack(const_player_ptr origin, const_player_ptr target, int damage = 1);
 
     int evaluate_soft_attack(const_player_ptr origin, const_player_ptr target);
 

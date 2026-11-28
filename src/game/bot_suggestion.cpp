@@ -275,9 +275,8 @@ namespace banggame::bot_suggestion {
         }
     }
 
-    int evaluate_attack(const_player_ptr origin, const_player_ptr target) {
-        // TODO: should prioritize attacking weaker targets better
-        const bool lethal = target->m_hp <= 1;
+    int evaluate_attack(const_player_ptr origin, const_player_ptr target, int damage) {
+        bool lethal = target->m_hp <= damage;
 
         if (target->is_sheriff()) {
             if (origin->is_outlaw()) {

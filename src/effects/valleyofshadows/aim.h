@@ -6,7 +6,7 @@
 namespace banggame {
 
     struct effect_aim {
-        void on_play(card_ptr origin_card, player_ptr origin) const;
+        void add_context(card_ptr origin_card, player_ptr origin, effect_context &ctx) const;
     };
 
     DEFINE_EFFECT(aim, effect_aim)
