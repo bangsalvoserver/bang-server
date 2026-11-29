@@ -66,7 +66,7 @@ namespace banggame {
     }
 
     int effect_train_robbery::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
-        if (!bot_suggestion::is_target_enemy(origin, target)) {
+        if (!bot_suggestion::is_enemy(bot_suggestion::get_alignment(origin, target))) {
             return -5;
         } else if (rn::any_of(target->m_table, [](card_ptr c) { return c->has_tag(tag_type::jail); })) {
             return -3;

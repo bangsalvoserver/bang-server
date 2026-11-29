@@ -197,7 +197,7 @@ namespace banggame {
         if (origin_card->deck == card_deck_type::feats && is_legend(origin) && rn::none_of(origin->m_game->range_other_players(origin),
             [&, can_kill = can_damage_legend_kill(origin)](player_ptr target) {
                 return is_valid_damage_legend_target(origin, target, can_kill)
-                    && (!origin->is_bot() || bot_suggestion::is_target_enemy(origin, target));
+                    && (!origin->is_bot() || effect_damage_legend{}.evaluate(origin_card, origin, target) >= 0);
             })
         ) {
             return {2, "PROMPT_CLAIM_NO_TARGET"};

@@ -22,22 +22,24 @@ namespace banggame {
     }
 
     int effect_heal::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
-        if (bot_suggestion::is_target_friend(origin, target)) {
-            int score = 4;
-            if (target->m_hp <= 2) {
-                if (target->is_sheriff()) {
-                    score += 10;
-                } else {
-                    ++score;
-                }
-            }
-            return score;
-        } else if (bot_suggestion::is_target_enemy(origin, target)) {
+        switch (bot_suggestion::get_alignment(origin, target)) {
+        case bot_suggestion::player_alignment::enemy:
             return -5;
-        } else if (target->is_sheriff() && target->m_hp <= 1) {
-            // Renegade will try to save the sheriff
-            return 2;
-        } else {
+        case bot_suggestion::player_alignment::friendly:
+            if (target->m_hp > 2) {
+                return 4;
+            } else if (target->is_sheriff()) {
+                return 14;
+            } else {
+                return 5;
+            }
+        case bot_suggestion::player_alignment::maybe_enemy:
+        case bot_suggestion::player_alignment::neutral:
+        default:
+            if (target->is_sheriff() && target->m_hp <= 2) {
+                // Renegade will try to save the sheriff
+                return 2;
+            }
             return -2;
         }
     }

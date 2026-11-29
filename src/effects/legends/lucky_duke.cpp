@@ -38,7 +38,7 @@ namespace banggame {
 
         int evaluate_pick(card_ptr target_card) const override {
             auto result = req->get_result(target_card);
-            if (!result.indifferent && result.lucky != bot_suggestion::is_target_friend(target, origin)) {
+            if (!result.indifferent && result.lucky != bot_suggestion::is_friendly(bot_suggestion::get_alignment(target, origin))) {
                 return -5;
             }
             return 0;
