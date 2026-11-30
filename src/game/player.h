@@ -5,6 +5,12 @@
 
 namespace banggame {
 
+    struct bot_karma_event {
+        player_ptr origin;
+        bool hostile;
+        int applied;
+    };
+
     struct player {
         game_ptr m_game;
         int id;
@@ -25,6 +31,10 @@ namespace banggame {
         token_map tokens;
 
         player_flags m_player_flags;
+
+        int m_bot_karma = 0;
+
+        std::vector<bot_karma_event> m_bot_karma_log;
 
         player(game_ptr game, int id): m_game(game), id(id) {}
 

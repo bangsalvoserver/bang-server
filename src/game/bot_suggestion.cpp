@@ -9,27 +9,68 @@
 
 namespace banggame::bot_suggestion {
 
-    static bool is_positive_karma(const_player_ptr origin) {
-        return origin->check_player_flags(player_flag::positive_karma);
+    // Karma v2: numeric suspicion score stored in player::m_bot_karma.
+    //   > 0 -> probably law (sheriff/deputy), < 0 -> probably outlaw.
+    // It lives outside player_flags, so it is never broadcast to clients.
+    static constexpr int karma_max = 6;
+    static constexpr int karma_threshold = 2;
+
+    static void add_karma(player_ptr p, int delta) {
+        p->m_bot_karma = std::clamp(p->m_bot_karma + delta, -karma_max, karma_max);
     }
 
-    static bool is_negative_karma(const_player_ptr origin) {
-        return origin->check_player_flags(player_flag::negative_karma);
+    static bool is_positive_karma(const_player_ptr p) {
+        return p->m_bot_karma >= karma_threshold;
     }
 
-    static void set_karma_positive(player_ptr origin) {
-        origin->remove_player_flags(player_flag::negative_karma);
-        origin->add_player_flags(player_flag::positive_karma);
+    static bool is_negative_karma(const_player_ptr p) {
+        return p->m_bot_karma <= -karma_threshold;
     }
 
-    static void set_karma_negative(player_ptr origin) {
-        origin->remove_player_flags(player_flag::positive_karma);
-        origin->add_player_flags(player_flag::negative_karma);
+    static int hostile_delta_known(player_role role) {
+        switch (role) {
+        case player_role::sheriff:
+        case player_role::deputy:
+        case player_role::shadow_deputy:
+            return -3;
+        case player_role::outlaw:
+        case player_role::shadow_outlaw:
+            return 3;
+        case player_role::renegade:
+            return 1;
+        default:
+            return 0;
+        }
     }
 
-    static void set_karma_neutral(player_ptr origin) {
-        origin->remove_player_flags(player_flag::positive_karma);
-        origin->remove_player_flags(player_flag::negative_karma);
+    static int helpful_delta_known(player_role role) {
+        switch (role) {
+        case player_role::sheriff:
+        case player_role::deputy:
+        case player_role::shadow_deputy:
+            return 2;
+        case player_role::outlaw:
+        case player_role::shadow_outlaw:
+            return -2;
+        default:
+            return 0;
+        }
+    }
+
+    // attacking someone who looks like law makes you look like an outlaw and vice versa;
+    // attacking an unknown player is only weak evidence of being law
+    static int hostile_delta_hidden(int target_karma) {
+        int c = std::clamp(target_karma, -2, 2);
+        return c == 0 ? 1 : -c;
+    }
+
+    // helping a neutral player is no evidence at all
+    static int helpful_delta_hidden(int target_karma) {
+        return std::clamp(target_karma, -1, 1);
+    }
+
+    static void log_karma_event(player_ptr origin, player_ptr target, bool hostile, int applied) {
+        target->m_bot_karma_log.push_back({ origin, hostile, applied });
     }
 
     static bool is_role_known(const_player_ptr origin, const_player_ptr target) {
@@ -49,105 +90,49 @@ namespace banggame::bot_suggestion {
         return true;
     }
 
-    void signal_hostile_action(player_ptr origin, const_player_ptr target, effect_flags flags) {
+    void signal_hostile_action(player_ptr origin, player_ptr target, effect_flags flags) {
         if (origin == target || origin->check_player_flags(player_flag::role_revealed)) return;
 
         if (flags.check(effect_flag::target_players)) return;
 
-        // if (flags.check(effect_flag::multi_target)) return;
-        // This is ignored but could make it so the ordering of attacks matter, which is probably fine
-
+        int delta;
         if (target->check_player_flags(player_flag::role_revealed)) {
-            switch (target->m_role) {
-            case player_role::sheriff:
-            case player_role::deputy:
-            case player_role::shadow_deputy:
-                set_karma_negative(origin);
-                break;
-            case player_role::outlaw:
-            case player_role::shadow_outlaw:
-            case player_role::renegade:
-                set_karma_positive(origin);
-                break;
-            default:
-                // ignore
-                break;
-            }
+            delta = hostile_delta_known(target->m_role);
         } else {
-            //     N   0   P
-            //   +---+---+---+
-            // N | 0 | 0 | N |
-            //   +---+---+---+
-            // 0 | P | P | N |
-            //   +---+---+---+
-            // P | P | P | 0 |
-            //   +---+---+---+
-            if (is_positive_karma(target)) {
-                if (is_positive_karma(origin)) {
-                    set_karma_neutral(origin);
-                } else {
-                    set_karma_negative(origin);
-                }
-            } else if (is_negative_karma(origin)) {
-                set_karma_neutral(origin);
-            } else {
-                set_karma_positive(origin);
-            }
+            delta = hostile_delta_hidden(target->m_bot_karma);
+            log_karma_event(origin, target, true, delta);
         }
+        add_karma(origin, delta);
     }
 
-    void signal_helpful_action(player_ptr origin, const_player_ptr target, effect_flags flags) {
+    void signal_helpful_action(player_ptr origin, player_ptr target, effect_flags flags) {
         if (origin == target || origin->check_player_flags(player_flag::role_revealed)) return;
 
         if (flags.check(effect_flag::target_players)) return;
 
+        int delta;
         if (target->check_player_flags(player_flag::role_revealed)) {
-            switch (target->m_role) {
-            case player_role::sheriff:
-            case player_role::deputy:
-            case player_role::shadow_deputy:
-                if (is_negative_karma(origin)) {
-                    set_karma_neutral(origin);
-                } else {
-                    set_karma_positive(origin);
-                }
-                break;
-            case player_role::outlaw:
-            case player_role::shadow_outlaw:
-                if (is_positive_karma(origin)) {
-                    set_karma_neutral(origin);
-                } else {
-                    set_karma_negative(origin);
-                }
-                break;
-            case player_role::renegade:
-                set_karma_neutral(origin);
-                break;
-            default:
-                // ignore
-                break;
-            }
+            delta = helpful_delta_known(target->m_role);
         } else {
-            //     N   0   P
-            //   +---+---+---+
-            // N | N | 0 | 0 |
-            //   +---+---+---+
-            // 0 | N | 0 | P |
-            //   +---+---+---+
-            // P | 0 | 0 | P |
-            //   +---+---+---+
-            if (is_negative_karma(target) && !is_positive_karma(origin)) {
-                set_karma_negative(origin);
-            } else if (is_positive_karma(target) && !is_negative_karma(origin)) {
-                set_karma_positive(origin);
-            } else {
-                set_karma_neutral(origin);
-            }
+            delta = helpful_delta_hidden(target->m_bot_karma);
+            log_karma_event(origin, target, false, delta);
         }
+        add_karma(origin, delta);
+    }
+
+    void on_role_revealed(player_ptr revealed) {
+        // redo the estimate of every action that involved this player while hidden,
+        // now that the real role is known
+        for (const bot_karma_event &e : revealed->m_bot_karma_log) {
+            if (e.origin->check_player_flags(player_flag::role_revealed)) continue;
+            int new_delta = e.hostile ? hostile_delta_known(revealed->m_role) : helpful_delta_known(revealed->m_role);
+            add_karma(e.origin, new_delta - e.applied);
+        }
+        revealed->m_bot_karma_log.clear();
     }
 
     void signal_remove_card(player_ptr origin, const_card_ptr target_card, effect_flags flags) {
-        if (const_player_ptr owner = target_card->owner) {
+        if (player_ptr owner = target_card->owner) {
             if (auto value = target_card->get_tag_value(tag_type::penalty); value && target_card->pocket == pocket_type::player_table) {
                 if (*value >= 0) signal_helpful_action(origin, owner, flags);
             } else {

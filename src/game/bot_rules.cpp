@@ -75,9 +75,8 @@ namespace banggame {
             && !origin->m_game->pending_requests()
             && origin->m_hand.size() <= origin->max_cards_end_of_turn()
             && rn::all_of(origin->m_game->m_players, [&](player_ptr target) {
-                return origin == target || !target->alive() || !target->m_player_flags.check_any({
-                    player_flag::role_revealed, player_flag::positive_karma, player_flag::negative_karma
-                });
+                return origin == target || !target->alive()
+                    || (!target->m_player_flags.check(player_flag::role_revealed) && target->m_bot_karma == 0);
             });
     }
 

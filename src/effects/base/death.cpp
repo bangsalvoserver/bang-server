@@ -3,6 +3,7 @@
 #include "requests.h"
 
 #include "game/game_table.h"
+#include "game/bot_suggestion.h"
 
 #include "cards/filter_enums.h"
 #include "cards/game_enums.h"
@@ -71,6 +72,8 @@ namespace banggame {
                 target->m_game->remove_cards({ target->m_characters.begin() + 1, target->m_characters.end() });
 
                 target->reveal_role();
+
+                bot_suggestion::on_role_revealed(target);
 
                 target->m_game->call_event(event_type::on_player_eliminated{ killer, target, type });
             }

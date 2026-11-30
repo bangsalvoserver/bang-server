@@ -20,9 +20,11 @@ namespace banggame::bot_suggestion {
         return alignment == player_alignment::friendly;
     }
 
-    void signal_hostile_action(player_ptr origin, const_player_ptr target, effect_flags flags = {});
+    void signal_hostile_action(player_ptr origin, player_ptr target, effect_flags flags = {});
 
-    void signal_helpful_action(player_ptr origin, const_player_ptr target, effect_flags flags = {});
+    void signal_helpful_action(player_ptr origin, player_ptr target, effect_flags flags = {});
+
+    void on_role_revealed(player_ptr revealed);
 
     void signal_remove_card(player_ptr origin, const_card_ptr target_card, effect_flags flags = {});
 
