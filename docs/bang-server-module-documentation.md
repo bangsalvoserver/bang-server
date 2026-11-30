@@ -51,6 +51,7 @@ Handles everything **external to a single game engine instance**: WebSocket conn
 | `image_registry.h` / `.cpp` | Global registry of images (avatars/profile pics) with reference counting (`registered_image`, RAII), to avoid duplicating identical images shared by multiple users in memory; uses `libpng` for (de)serialization. |
 | `logging.h` / `.cpp` | Logging wrapper with levels (`trace`, `debug`, `info`, `warn`, `error`) configurable from the CLI. |
 | `tracking.h` / `.cpp` | Persistence of server statistics (player/lobby counts over time) in **SQLite** (optional, via `--tracking-db`). |
+| `game_stats_db.h` / `.cpp` | Optional SQLite persistence (`--games-db`) of finished games: players, characters and per-player stats (bangs played, kills, ...), exposed through the `GET /games/:id` endpoint in `wsserver.cpp`. Fed by `game/game_stats.h/.cpp`. |
 | `options.h` / `server_options.h` | Server configuration options: default port, `enable_cheats` flag, `disable_pings`, etc. |
 
 ### Typical connection flow
@@ -120,7 +121,7 @@ The logical heart of the server: manages the state of a single match, the turn, 
 ### 3.6 Other support elements
 
 - **`expansion_set.h/.cpp`** — Bitset representation (`uint64_t`) of the set of expansions active in a match (`expansion_set`), with iterators, JSON (de)serialization, and string parsing (e.g. for CLI/config options).
-- **`game_options.h/.cpp`** — Match options configurable from the lobby: active expansions, max player count, various timers (`auto_resolve_timer`, `damage_timer`, `escape_timer`, `bot_play_timer`), flags like `add_bots`, `only_base_characters`, RNG seed.
+- **`game_options.h/.cpp`** — Match options configurable from the lobby: active expansions, `max_players`, `character_choice`/`all_characters`/`only_base_characters`, `scenario_deck_size`, gameplay flags (`add_bots`, `quick_discard_all`, `auto_pick_predraw`, `prompt_target_immunity`, `allow_bot_rejoin`, `instant_initial_draw`), timers (`auto_resolve_timer`, `damage_timer`, `escape_timer`, `bot_play_timer`, scaled by `duration_coefficient`), and two seeds: `game_seed` (game RNG) and `bot_rng_seed` (bot RNG).
 - **`game_update.h`** — Defines the "state update" (`game_update`) messages sent to the client to reflect every change (e.g. card drawn, damage taken, turn passed); these are JSON-serialized and queued via `game_net_manager::add_update`.
 - **`game_net.h/.cpp`** (`game_net_manager`) — Manages buffering of updates to send to clients (`m_updates`), the persistent game log for rejoins (`m_saved_log`), and the mapping between internal `player_ptr`s and network `user_id`s.
 - **`event_card_key.h`** — a key/identifier used across the event system.
@@ -418,7 +419,7 @@ To clarify how all the modules collaborate, here is the complete path of a singl
 
 ## 10. Build system
 
-- **CMake ≥ 3.13**, **C++23** standard required.
+- **CMake ≥ 3.16**, **C++23** standard required.
 - Minimal external dependencies, some vendored under `external/` (`rapidjson`, `uwebsockets`, a `reflect` library for the compile-time reflection used by the event/JSON system) and others resolved from the system (`libuv`, `cxxopts`, `libpng`, `SQLite3`).
 - Each submodule (`net`, `game`, `cards` implicitly, `effects/<expansion>`, `target_types/<expansion>`, `config`) has its own `CMakeLists.txt`, aggregated by `src/CMakeLists.txt`.
 - The Python scripts in `config/` require `PyYAML` and `Pillow` and run as part of the pre-compilation code-generation step.

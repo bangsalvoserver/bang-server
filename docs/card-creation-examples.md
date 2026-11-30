@@ -26,7 +26,7 @@ All it takes is a block in `src/config/sets/base.yml` (or a dedicated expansion 
     - ranged_effect
 ```
 
-What happens at build time: `parse_bang_cards.py` reads this entry, resolves `steal` → `GET_EFFECT(steal)` (implemented in `effects/base/steal_destroy.cpp`) and `random_if_hand_card` → `TARGET_TYPE(random_if_hand_card)` (in `target_types/base/random_if_hand_card.cpp`), and generates the corresponding C++ initialization. **No C++ file needs to be touched.**
+What happens at build time: `parse_bang_cards.py` reads this entry, resolves `steal` → `GET_EFFECT(steal)` (implemented in `effects/base/steal_destroy.cpp`) and `random_if_hand_card` → `TARGET_TYPE(random_if_hand_card)` (header-only: `target_types/base/random_if_hand_card.h`), and generates the corresponding C++ initialization. **No C++ file needs to be touched.**
 
 Frontend step: add the entry in `Locale/<Language>/Cards.tsx` with a localized name and description, and the matching image in `public/cards/`. If you skip this, the card still works but shows up with only its technical identifier (`hideTitle: true`, per the fallback in `getCardRegistryEntry`).
 
@@ -122,7 +122,7 @@ Necessary steps:
 
 **Goal**: a character who, every time they take damage, automatically draws cards proportional to the damage taken — exactly *Bart Cassidy*. Useful as an example of an **event-driven ability with an asynchronous action**, more complex than a simple numeric modifier like Case 3.
 
-Real implementation (`effects/base/bart_cassidy.h/.cpp`):
+Simplified from the real implementation (`effects/base/bart_cassidy.h/.cpp`, which also defines an `on_prompt` using `prompts::prompt_target_ghost`):
 
 ```cpp
 // bart_cassidy.h
