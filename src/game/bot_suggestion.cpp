@@ -171,12 +171,12 @@ namespace banggame::bot_suggestion {
                 } else if (target->is_sheriff_or_deputy()) {
                     return player_alignment::friendly;
                 }
-            } else if (!origin->is_sheriff() || rn::any_of(origin->m_game->m_players, [](player_ptr p) { return p->in_game() && p->is_outlaw(); })) {
-                if (is_negative_karma(target)) {
+            } else if (is_negative_karma(target)) {
+                if (!origin->is_sheriff() || rn::any_of(origin->m_game->m_players, [](player_ptr p) { return p->in_game() && p->is_outlaw(); })) {
                     return player_alignment::enemy;
-                } else if (is_positive_karma(target)) {
-                    return player_alignment::friendly;
                 }
+            } else if (is_positive_karma(target)) {
+                return player_alignment::friendly;
             }
             return player_alignment::maybe_enemy;
         case player_role::renegade: {
