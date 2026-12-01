@@ -8,7 +8,7 @@ main_deck:
       - missed
       - cactus
     tags:
-      - missedlike
+      - missedlike(1)
   - name: DRAGOON
     signs:
       - J spades
@@ -27,7 +27,7 @@ main_deck:
     responses:
       - evaded
     tags:
-      - missedlike
+      - missedlike(1)
   - name: FULL_STEAM
     signs:
       - 2 spades

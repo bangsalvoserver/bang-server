@@ -358,6 +358,22 @@ namespace banggame::bot_suggestion {
     }
 
     int evaluate_draw_card(const_player_ptr origin, const_card_ptr target_card) {
+        if (!origin->is_ghost()) {
+            if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
+                return -2;
+            }
+
+            if (origin->m_hp < origin->m_max_hp) {
+                if (auto value = target_card->get_tag_value(tag_type::healing)) {
+                    return 3 + *value;
+                }
+                
+                if (auto value = target_card->get_tag_value(tag_type::missedlike)) {
+                    return 2 + *value;
+                }
+            }
+        }
+
         if (auto value = target_card->get_tag_value(tag_type::strong)) {
             return 4 + *value;
         }
@@ -366,44 +382,34 @@ namespace banggame::bot_suggestion {
             return 1;
         }
 
-        if (origin->is_ghost()) {
-            return 0;
-        }
-
-        if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
-            return -2;
-        }
-
-        if (origin->m_hp < origin->m_max_hp && (target_card->has_tag(tag_type::healing) || target_card->has_tag(tag_type::missedlike))) {
-            return 2;
-        }
-
         return 0;
     }
 
     int evaluate_discard_card(const_player_ptr origin, const_card_ptr target_card) {
+        if (!origin->is_ghost()) {
+            if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
+                return 4;
+            }
+
+            if (origin->m_hp < origin->m_max_hp) {
+                if (auto value = target_card->get_tag_value(tag_type::healing)) {
+                    return -2 - *value;
+                }
+            }
+
+            if (origin->m_hp <= 2) {
+                if (auto value = target_card->get_tag_value(tag_type::missedlike)) {
+                    return -5 - *value;
+                }
+            }
+        }
+        
         if (auto value = target_card->get_tag_value(tag_type::strong)) {
             return -2 - *value;
         }
 
         if (target_card->pocket == pocket_type::player_table && target_card->has_tag(tag_type::penalty)) {
             return 5;
-        }
-
-        if (origin->is_ghost()) {
-            return 0;
-        }
-
-        if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
-            return 4;
-        }
-
-        if (origin->m_hp < origin->m_max_hp && target_card->has_tag(tag_type::healing)) {
-            return -2;
-        }
-
-        if (origin->m_hp <= 2 && target_card->has_tag(tag_type::missedlike)) {
-            return -3;
         }
 
         return 0;

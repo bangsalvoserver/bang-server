@@ -110,7 +110,7 @@ main_deck:
       - missed
       - draw
     tags:
-      - missedlike
+      - missedlike(3)
   - name: SPRINGFIELD
     signs:
       - K spades
@@ -143,7 +143,7 @@ main_deck:
       - discard
       - heal(2)
     tags:
-      - healing
+      - healing(1)
   - name: BIBLE
     signs:
       - 10 hearts

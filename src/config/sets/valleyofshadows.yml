@@ -107,7 +107,7 @@ main_deck:
       - backfire
     tags:
       - count_as_missed
-      - missedlike
+      - missedlike(2)
   - name: SAVED
     signs:
       - 5 hearts
