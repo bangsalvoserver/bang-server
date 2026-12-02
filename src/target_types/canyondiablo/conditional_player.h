@@ -2,6 +2,7 @@
 #define __TARGET_TYPE_CONDITIONAL_PLAYER_H__
 
 #include "target_types/base/player.h"
+#include "game/prompts.h"
 
 namespace banggame {
 
@@ -25,7 +26,7 @@ namespace banggame {
                 return random_max_element(
                     targets, origin->m_game->bot_rng,
                     [&](player_ptr target) {
-                        if (effect.on_prompt(origin_card, origin, target, effect_flag::single_target, ctx)) return -2;
+                        if (auto prompt = effect.on_prompt(origin_card, origin, target, effect_flag::single_target, ctx)) return prompts::evaluate_prompt(prompt);
                         return effect.evaluate(origin_card, origin, target, ctx);
                     }
                 );

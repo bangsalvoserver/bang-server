@@ -1,6 +1,7 @@
 #include "select_cubes_repeat.h"
 
 #include "game/possible_to_play.h"
+#include "game/prompts.h"
 
 #include "utils/random_element.h"
 
@@ -20,7 +21,7 @@ namespace banggame {
             }),
             origin->m_game->bot_rng,
             [&](int n) {
-                if (effect.on_prompt(origin_card, origin, n, {}, ctx)) return -2;
+                if (auto prompt = effect.on_prompt(origin_card, origin, n, {}, ctx)) return prompts::evaluate_prompt(prompt);
                 return effect.evaluate(origin_card, origin, n, ctx);
             }
         );

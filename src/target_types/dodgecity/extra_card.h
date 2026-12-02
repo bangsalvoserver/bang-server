@@ -2,6 +2,7 @@
 #define __TARGET_TYPE_EXTRA_CARD_H__
 
 #include "target_types/base/card.h"
+#include "game/prompts.h"
 
 namespace banggame {
 
@@ -28,7 +29,7 @@ namespace banggame {
                     targeting_card::possible_targets(origin_card, origin, effect, ctx),
                     origin->m_game->bot_rng,
                     [&](card_ptr target_card) {
-                        if (effect.on_prompt(origin_card, origin, target_card, effect_flag::single_target, ctx)) return -2;
+                        if (auto prompt = effect.on_prompt(origin_card, origin, target_card, effect_flag::single_target, ctx)) return prompts::evaluate_prompt(prompt);
                         return effect.evaluate(origin_card, origin, target_card, ctx);
                     }
                 );

@@ -1,5 +1,7 @@
 #include "bang_or_cards.h"
 
+#include "game/prompts.h"
+
 namespace banggame {
 
     bool targeting_bang_or_cards::is_possible(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
@@ -11,7 +13,7 @@ namespace banggame {
         auto bang_targets = targets | rv::filter([&](card_ptr target_card) { return target_card->is_bang_card(origin); });
 
         auto evaluate_fun = [&](card_ptr target_card) {
-            if (effect.on_prompt(origin_card, origin, target_card, {}, ctx)) return -2;
+            if (auto prompt = effect.on_prompt(origin_card, origin, target_card, {}, ctx)) return prompts::evaluate_prompt(prompt);
             return effect.evaluate(origin_card, origin, target_card, ctx);
         };
 
