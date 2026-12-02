@@ -11,8 +11,7 @@
 namespace banggame {
 
     struct request_rust : request_escapable {
-        request_rust(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags = {})
-            : request_escapable(origin_card, origin, target, flags, 0) {}
+        using request_escapable::request_escapable;
 
         card_list get_highlights(player_ptr owner) const override {
             return cube_slots(target)
