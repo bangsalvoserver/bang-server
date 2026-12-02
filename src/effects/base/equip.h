@@ -37,7 +37,7 @@ namespace banggame {
         };
 
         struct evaluate_equip_card {
-            using result_type = int;
+            using result_type = std::optional<int>;
             player_ptr origin;
             card_ptr origin_card;
             player_ptr target;

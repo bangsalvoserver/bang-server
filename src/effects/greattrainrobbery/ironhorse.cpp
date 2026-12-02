@@ -21,14 +21,14 @@ namespace banggame {
             });
         });
 
-        origin->m_game->add_listener<event_type::evaluate_locomotive>(origin_card, [](player_ptr target, int locomotive_count) {
+        origin->m_game->add_listener<event_type::evaluate_locomotive>(origin_card, [](player_ptr target, int locomotive_count) -> std::optional<int> {
             player_ptr sheriff = target->m_game->m_first_player;
             auto role = target->get_base_role();
             if (!(role == player_role::outlaw || role == player_role::renegade && target->m_game->num_alive() <= 2)
                 && sheriff->m_hp <= locomotive_count && sheriff->is_sheriff()) {
                 return -5;
             }
-            return 0;
+            return std::nullopt;
         });
     }
 }
