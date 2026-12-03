@@ -10,7 +10,7 @@ namespace banggame {
     int effect_flintlock::evaluate(card_ptr origin_card, player_ptr origin, int ncubes, const effect_context &ctx) const {
         if (ncubes != 0) {
             if (player_ptr target = ctx.get<contexts::selected_player>()) {
-                if (target->empty_hand() && count_missed_cards(target) == 0) {
+                if (target->empty_hand() && count_missed_cards(target, false) == 0) {
                     return -5;
                 }
             }

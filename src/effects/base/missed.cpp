@@ -12,7 +12,7 @@ namespace banggame {
         struct temp_missable {};
     }
 
-    int count_missed_cards(player_ptr target) {
+    int count_missed_cards(player_ptr target, bool include_hand_cards) {
         // this doesn't account for calamity janet, elena fuente, caboose
         int count = 0;
 
@@ -20,7 +20,7 @@ namespace banggame {
         ctx.add(contexts::temp_missable{});
 
         for (card_ptr c : get_all_playable_cards(target, effect_list_type::responses, ctx)) {
-            if (c->pocket != pocket_type::button_row && c->pocket != pocket_type::hidden_deck) {
+            if (c->pocket != pocket_type::button_row && c->pocket != pocket_type::hidden_deck && (include_hand_cards || c->pocket != pocket_type::player_hand)) {
                 ++count;
             }
         }
@@ -40,7 +40,7 @@ namespace banggame {
 
     game_string effect_missed::on_prompt(card_ptr origin_card, player_ptr origin) const {
         if (auto req = origin->m_game->top_request<request_bang>(target_is{origin})) {
-            if (req->bang_strength > 1 && count_missed_cards(origin) < req->bang_strength) {
+            if (req->bang_strength > 1 && count_missed_cards(origin, true) < req->bang_strength) {
                 return {"PROMPT_BANG_STRENGTH", req->bang_strength};
             }
         }

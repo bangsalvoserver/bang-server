@@ -11,6 +11,7 @@
 #include "game/bot_suggestion.h"
 
 #include "damage.h"
+#include "missed.h"
 
 namespace banggame {
 
@@ -47,6 +48,10 @@ namespace banggame {
 
     int effect_bangcard::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
         int damage = 1 + rn::distance(ctx.get_all<contexts::increase_bang_damage>());
+        if (damage > 1 && count_missed_cards(target, false) != 0) {
+            // target has missed cards on the table, don't play aim
+            return -20;
+        }
         return bot_suggestion::evaluate_attack(origin, target, damage);
     }
 
