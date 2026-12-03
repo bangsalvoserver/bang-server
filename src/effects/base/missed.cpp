@@ -41,7 +41,9 @@ namespace banggame {
     game_string effect_missed::on_prompt(card_ptr origin_card, player_ptr origin) const {
         if (auto req = origin->m_game->top_request<request_bang>(target_is{origin})) {
             if (req->bang_strength > 1 && count_missed_cards(origin, true) < req->bang_strength) {
-                return {"PROMPT_BANG_STRENGTH", req->bang_strength};
+                if (!origin->is_bot() || origin->m_hp > req->bang_damage) {
+                    return {"PROMPT_BANG_STRENGTH", req->bang_strength};
+                }
             }
         }
         return {};
