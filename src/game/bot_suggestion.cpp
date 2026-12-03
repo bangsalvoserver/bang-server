@@ -403,6 +403,10 @@ namespace banggame::bot_suggestion {
                 }
             }
         }
+
+        if (target_card->has_tag(tag_type::undiscardable)) {
+            return 6;
+        }
         
         if (auto value = target_card->get_tag_value(tag_type::strong)) {
             return -2 - *value;
