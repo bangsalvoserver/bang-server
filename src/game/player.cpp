@@ -57,18 +57,16 @@ namespace banggame {
     void player::enable_equip(card_ptr target_card) {
         bool card_disabled = m_game->is_disabled(target_card);
         for (const equip_holder &holder : target_card->equips) {
-            if (!card_disabled || holder.is_nodisable()) {
-                holder.on_enable(target_card, this);
-            }
+            holder.on_enter(target_card, this);
+            if (!card_disabled) holder.on_enable(target_card, this);
         }
     }
 
     void player::disable_equip(card_ptr target_card) {
         bool card_disabled = m_game->is_disabled(target_card);
         for (const equip_holder &holder : target_card->equips | rv::reverse) {
-            if (!card_disabled || holder.is_nodisable()) {
-                holder.on_disable(target_card, this);
-            }
+            if (!card_disabled) holder.on_disable(target_card, this);
+            holder.on_exit(target_card, this);
         }
     }
 

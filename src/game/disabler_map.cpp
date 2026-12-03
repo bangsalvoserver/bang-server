@@ -39,9 +39,7 @@ namespace banggame {
         for (card_ptr target_card : disableable_cards(get_players())) {
             if (fun(target_card) && !is_disabled(target_card)) {
                 for (const equip_holder &holder : target_card->equips | rv::reverse) {
-                    if (!holder.is_nodisable()) {
-                        holder.on_disable(target_card, target_card->owner);
-                    }
+                    holder.on_disable(target_card, target_card->owner);
                 }
             }
         }
@@ -60,9 +58,7 @@ namespace banggame {
                 return &other_disabler != &*iterator && other_disabler.second(target_card);
             })) {
                 for (const equip_holder &holder : target_card->equips) {
-                    if (!holder.is_nodisable()) {
-                        holder.on_enable(target_card, target_card->owner);
-                    }
+                    holder.on_enable(target_card, target_card->owner);
                 }
             }
         }

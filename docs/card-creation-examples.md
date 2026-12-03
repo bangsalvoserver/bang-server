@@ -114,7 +114,7 @@ Necessary steps:
     - my_binoculars
 ```
 
-`event_equip::on_enable` is called when the card is equipped (and the analogous, by-default-inherited `on_disable` when it's removed/disabled) — the framework automatically cleans up the listener when the card leaves play, thanks to the `event_card_key` system described in the architecture document.
+`event_equip::on_enable` is called when the card is equipped, unless it is disabled at that moment, and again whenever a disabler stops matching it (the analogous, by-default-inherited `on_disable` is called when it's removed or a disabler starts matching it) — the framework automatically cleans up the listener when the card leaves play, thanks to the `event_card_key` system described in the architecture document.
 
 ---
 
@@ -712,9 +712,10 @@ Your list (YAML definition, effect struct, `.h`/`.cpp` file, `effects.h` + `CMak
 
 **3. Server C++ implementation**
 - [ ] New `.h`/`.cpp` under `effects/<expansion>/` (or `target_types/<expansion>/` for a new target type), with the struct registered via `DEFINE_EFFECT`/`DEFINE_EQUIP`/`DEFINE_MODIFIER`/`DEFINE_TARGETING`/`DEFINE_RULESET` as appropriate.
-- [ ] Every handler method (`can_play`, `get_error`, `on_prompt`, `add_context`, `on_play`, `on_enable`, `on_disable`, `valid_with_*`, ...) is declared **`const`**, in the header and in the out-of-line definition. A non-const method is silently ignored by `vtable_build.h` for effects, equips, and modifiers (the card compiles but that hook never runs), and is a compile error for the mandatory `targeting` methods. See the architecture doc, section 4. (`ruleset::on_apply` is the exception.)
+- [ ] Every handler method (`can_play`, `get_error`, `on_prompt`, `add_context`, `on_play`, `on_enable`, `on_disable`, `on_enter`, `on_exit`, `valid_with_*`, ...) is declared **`const`**, in the header and in the out-of-line definition. A non-const method is silently ignored by `vtable_build.h` for effects, equips, and modifiers (the card compiles but that hook never runs), and is a compile error for the mandatory `targeting` methods. See the architecture doc, section 4. (`ruleset::on_apply` is the exception.)
 - [ ] A `request_base` subclass (`game/request_queue.h`) only if the card starts a multi-step interaction rather than resolving immediately (Case 5) — most cards don't need one.
 - [ ] For an equip card with an ongoing passive: `on_enable`, and `on_disable` if the default cleanup (automatic listener removal via `event_card_key` when the card leaves play) isn't enough — e.g. if `on_enable` did more than register a listener (changed some other persistent state) and that also needs explicit reverting.
+- [ ] For an equip card that needs bookkeeping every time it arrives on or leaves a player's table, even while a disabler is suppressing it (e.g. discarding the previous weapon or horse): `on_enter`/`on_exit` instead of `on_enable`/`on_disable`. `on_enter`/`on_exit` run regardless of disablers and are never called when a disabler starts or stops; `on_enable`/`on_disable` are skipped while the card is disabled. See the module doc, section 3.2.
 - [ ] File added to the folder's `CMakeLists.txt` (`target_sources`), and included from that folder's collector header (`effects/<expansion>/effects.h` or `target_types/<expansion>/target_types.h`) — this second step is what actually gets the vtable *built*, not just declared (see the module doc's explanation of the `vtable_build.h` two-phase macro trick if a card ever compiles but links with an undefined-symbol error).
 
 **4. Listener and request priority — check ordering against every other card reacting to the same thing**

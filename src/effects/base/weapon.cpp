@@ -42,14 +42,16 @@ namespace banggame {
         return 0;
     }
 
-    void equip_weapon::on_enable(card_ptr origin_card, player_ptr target) const {
+    void equip_weapon::on_enter(card_ptr origin_card, player_ptr target) const {
         if (card_ptr target_card = find_weapon_card(origin_card, target)) {
             target->m_game->add_log("LOG_DISCARDED_SELF_CARD", target, target_card);
             target->discard_card(target_card);
         }
+    }
 
+    void equip_weapon::on_enable(card_ptr origin_card, player_ptr target) const {
         target->m_game->add_listener<event_type::count_range_mod>({ origin_card, -5 }, [=, range=range](const_player_ptr origin, range_mod_type type, int &value) {
-            if (origin == target && type == range_mod_type::weapon_range && !origin->m_game->is_disabled(origin_card)) {
+            if (origin == target && type == range_mod_type::weapon_range) {
                 value = range;
             }
         });

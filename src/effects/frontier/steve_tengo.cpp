@@ -67,7 +67,7 @@ namespace banggame {
         target->m_game->remove_listeners({ target_card, 5 });
     }
 
-    void equip_steve_tengo_nodisable::on_disable(card_ptr target_card, player_ptr target) const {
+    void equip_steve_tengo::on_exit(card_ptr target_card, player_ptr target) const {
         remove_pardner_token(target_card, target);
     }
 }

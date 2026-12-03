@@ -13,11 +13,9 @@ namespace banggame {
     DEFINE_EQUIP(disable_character, equip_disable_character)
 
     struct equip_ghost {
-        struct nodisable {};
-        
         int evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const;
-        void on_enable(card_ptr target_card, player_ptr target) const;
-        void on_disable(card_ptr target_card, player_ptr target) const;
+        void on_enter(card_ptr target_card, player_ptr target) const;
+        void on_exit(card_ptr target_card, player_ptr target) const;
     };
 
     DEFINE_EQUIP(ghost, equip_ghost)
