@@ -122,10 +122,15 @@ namespace banggame {
     };
 
     using target_list = std::vector<play_card_target>;
-
+    
+    template<typename T>
     struct scored_target {
-        play_card_target target;
-        int score;
+        T target;
+        int score = 0;
+
+        scored_target() = default;
+        scored_target(T target, int score = 0): target{std::move(target)}, score{score} {}
+        scored_target(std::pair<T, int> pair): target{std::move(pair.first)}, score{pair.second} {}
     };
 
     struct effect_holder {
@@ -141,30 +146,35 @@ namespace banggame {
         bool can_play(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const;
 
         std::generator<play_card_target> possible_targets(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const;
-        scored_target random_target(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const;
+        scored_target<play_card_target> random_target(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const;
 
         game_string get_error(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const;
         game_string get_error(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const;
         game_string get_error(card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx) const;
+        game_string get_error(card_ptr origin_card, player_ptr origin, int target, const effect_context &ctx) const;
         game_string get_error(card_ptr origin_card, player_ptr origin, const play_card_target &target, const effect_context &ctx) const;
         
         prompt_string on_prompt(card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx) const;
         prompt_string on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const;
         prompt_string on_prompt(card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx) const;
+        prompt_string on_prompt(card_ptr origin_card, player_ptr origin, int target, effect_flags flags, const effect_context &ctx) const;
         prompt_string on_prompt(card_ptr origin_card, player_ptr origin, const play_card_target &target, const effect_context &ctx) const;
 
         int evaluate(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const;
         int evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const;
         int evaluate(card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx) const;
+        int evaluate(card_ptr origin_card, player_ptr origin, int target, const effect_context &ctx) const;
 
         void add_context(card_ptr origin_card, player_ptr origin, effect_context &ctx) const;
         void add_context(card_ptr origin_card, player_ptr origin, player_ptr target, effect_context &ctx) const;
         void add_context(card_ptr origin_card, player_ptr origin, card_ptr target, effect_context &ctx) const;
+        void add_context(card_ptr origin_card, player_ptr origin, int target, effect_context &ctx) const;
         void add_context(card_ptr origin_card, player_ptr origin, const play_card_target &target, effect_context &ctx) const;
 
         void on_play(card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx) const;
         void on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const;
         void on_play(card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx) const;
+        void on_play(card_ptr origin_card, player_ptr origin, int target, effect_flags flags, const effect_context &ctx) const;
         void on_play(card_ptr origin_card, player_ptr origin, const play_card_target &target, const effect_context &ctx) const;
     };
 
@@ -278,6 +288,10 @@ namespace banggame {
         };
 
         struct selected_card {
+            card_ptr value;
+        };
+
+        struct selected_cube {
             card_ptr value;
         };
     }

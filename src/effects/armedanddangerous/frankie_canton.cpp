@@ -1,5 +1,7 @@
 #include "frankie_canton.h"
 
+#include "cards/filter_enums.h"
+
 #include "effects/base/resolve.h"
 
 #include "game/game_table.h"
@@ -13,7 +15,12 @@ namespace banggame {
         return prompts::prompt_target_self(origin_card, origin, target_card->owner);
     }
 
-    int effect_frankie_canton::evaluate(card_ptr, player_ptr origin, card_ptr target) const {
+    int effect_frankie_canton::evaluate(card_ptr origin_card, player_ptr origin, card_ptr target) const {
+        if (auto value = target->get_tag_value(tag_type::penalty)) {
+            if (*value < 0 && target->num_cubes() <= 1) {
+                return bot_suggestion::evaluate_attack(origin, target->owner, 2);
+            }
+        }
         return bot_suggestion::evaluate_soft_attack(origin, target->owner);
     }
 

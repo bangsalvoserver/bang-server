@@ -17,12 +17,31 @@ namespace banggame {
         return {};
     }
 
-    int effect_heal::evaluate(card_ptr, player_ptr origin, player_ptr target) const {
-        int score = bot_suggestion::evaluate_help(origin, target);
-        if (origin->is_deputy() && target->is_sheriff() && target->m_hp == 1) {
-            score += 10;
+    int effect_heal::evaluate(card_ptr origin_card, player_ptr origin) const {
+        return 5 + amount;
+    }
+
+    int effect_heal::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        switch (bot_suggestion::get_alignment(origin, target)) {
+        case bot_suggestion::player_alignment::enemy:
+            return -5;
+        case bot_suggestion::player_alignment::friendly:
+            if (target->m_hp > 2) {
+                return 4;
+            } else if (target->is_sheriff()) {
+                return 14;
+            } else {
+                return 5;
+            }
+        case bot_suggestion::player_alignment::maybe_enemy:
+        case bot_suggestion::player_alignment::neutral:
+        default:
+            if (target->is_sheriff() && target->m_hp <= 2) {
+                // Renegade will try to save the sheriff
+                return 2;
+            }
+            return -2;
         }
-        return score;
     }
 
     void effect_heal::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) const {

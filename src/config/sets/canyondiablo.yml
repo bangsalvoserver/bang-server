@@ -27,6 +27,7 @@ main_deck:
       - mirage
     tags:
       - count_as_missed
+      - missedlike(1)
   - name: BLOOD_PACT
     signs:
       - J hearts
@@ -50,6 +51,7 @@ main_deck:
       - disarm
     tags:
       - count_as_missed
+      - missedlike(1)
   - name: MOLOTOV
     signs:
       - A hearts
@@ -110,7 +112,7 @@ main_deck:
     equip:
       - lastwill
     responses:
-      - gift_card max_cards(3, true) self
+      - lastwill_select max_cards(3, true) self
       - lastwill player alive notself
     tags:
       - preselect
@@ -198,6 +200,7 @@ main_deck:
       - bang conditional_player alive notself range_1
     tags:
       - count_as_missed
+      - missedlike(2)
   - name: ON_THE_HOUSE
     signs:
       - K hearts

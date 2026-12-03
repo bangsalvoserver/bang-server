@@ -108,6 +108,7 @@ main_deck:
       - backfire
     tags:
       - count_as_missed
+      - missedlike(2)
   - name: SAVED_2
     signs:
       - 5 hearts
@@ -151,6 +152,8 @@ main_deck:
     color: brown
     effects:
       - heal
+    tags:
+      - healing
 
 character:
   - name: BLACK_FLOWER
@@ -215,7 +218,7 @@ character:
 hidden:
   - name: TORNADO
     responses:
-      - none cards(2) self | hand
+      - gift_card cards(2) self | hand
       - tornado2_response
     tags:
       - preselect

@@ -13,6 +13,14 @@ namespace banggame::prompts {
 
     prompt_string prompt_target_immunity(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags = {});
 
+    inline int evaluate_prompt(const prompt_string &prompt) {
+        int score = -2;
+        for (int i = 0; i < prompt.priority; ++i) {
+            score *= 3;
+        }
+        return score;
+    }
+
     using generator = std::generator<prompt_string>;
     
     template<typename R>

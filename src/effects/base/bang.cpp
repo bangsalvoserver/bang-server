@@ -45,8 +45,9 @@ namespace banggame {
         }
     }
 
-    int effect_bangcard::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
-        return bot_suggestion::evaluate_attack(origin, target);
+    int effect_bangcard::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
+        int damage = 1 + rn::distance(ctx.get_all<contexts::increase_bang_damage>());
+        return bot_suggestion::evaluate_attack(origin, target, damage);
     }
 
     prompt_string effect_bangcard::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const {
@@ -54,7 +55,7 @@ namespace banggame {
         return effect_bang{}.on_prompt(origin_card, origin, target, flags, ctx);
     }
 
-    void effect_bangcard::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) const {
+    void effect_bangcard::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const {
         bot_suggestion::signal_hostile_action(origin, target, flags);
 
         if (flags.check(effect_flag::play_as_bang)) {
@@ -66,6 +67,7 @@ namespace banggame {
         flags.add(effect_flag::is_bang);
         
         auto req = std::make_shared<request_bang>(origin_card, origin, target, flags);
+        req->bang_damage += rn::distance(ctx.get_all<contexts::increase_bang_damage>());
         req->origin->m_game->call_event(event_type::apply_bang_modifier{ req->origin, req });
         req->origin->m_game->queue_request(std::move(req));
     }
@@ -94,12 +96,12 @@ namespace banggame {
     }
 
     int effect_play_as_bangcard::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
-        return effect_bangcard{}.evaluate(ctx.get<contexts::playing_card>(), origin, target);
+        return effect_bangcard{}.evaluate(ctx.get<contexts::playing_card>(), origin, target, ctx);
     }
 
     void effect_play_as_bangcard::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const {
         flags.add(effect_flag::play_as_bang);
-        effect_bangcard{}.on_play(ctx.get<contexts::playing_card>(), origin, target, flags);
+        effect_bangcard{}.on_play(ctx.get<contexts::playing_card>(), origin, target, flags, ctx);
     }
     
     game_string effect_banglimit::get_error(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {

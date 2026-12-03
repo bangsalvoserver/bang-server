@@ -1,5 +1,7 @@
 #include "max_cards.h"
 
+#include "game/prompts.h"
+
 namespace banggame {
 
     bool targeting_max_cards::is_possible(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
@@ -17,35 +19,20 @@ namespace banggame {
         }
     }
 
-    std::pair<card_list, int> targeting_max_cards::random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
-        card_list candidates = rn::to<card_list>(target_card.possible_targets(origin_card, origin, effect, ctx));
+    scored_target<card_list> targeting_max_cards::random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
+        auto targets = target_card.possible_targets(origin_card, origin, effect, ctx);
+
         auto evaluate_fun = [&](card_ptr target) {
-            if (effect.on_prompt(origin_card, origin, target, {}, ctx)) return -2;
+            if (auto prompt = effect.on_prompt(origin_card, origin, target, {}, ctx)) return prompts::evaluate_prompt(prompt);
             return effect.evaluate(origin_card, origin, target, ctx);
         };
-
-        size_t max_count = ncards == 0 ? candidates.size() : std::min<size_t>(ncards, candidates.size());
-        size_t min_count = confirmable ? 1 : std::min<size_t>(std::max(ncards, 1), candidates.size());
-        if (!confirmable) {
-            max_count = min_count;
+        
+        if (ncards == 0) {
+            size_t count_targets = rn::count_if(targets, [&](card_ptr c) { return evaluate_fun(c) >= 0; });
+            return random_max_elements(targets, count_targets == 0 ? 1 : count_targets, origin->m_game->bot_rng, evaluate_fun);
+        } else {
+            return random_max_elements(targets, ncards, origin->m_game->bot_rng, evaluate_fun);
         }
-
-        std::optional<std::pair<card_list, int>> best;
-        size_t ties = 0;
-        for (size_t count = min_count; count <= max_count; ++count) {
-            auto candidate = random_max_elements(candidates, count, evaluate_fun, origin->m_game->bot_rng);
-            if (!best || candidate.second > best->second) {
-                best = std::move(candidate);
-                ties = 1;
-            } else if (candidate.second == best->second) {
-                ++ties;
-                std::uniform_int_distribution<size_t> dist(0, ties - 1);
-                if (dist(origin->m_game->bot_rng) == 0) {
-                    best = std::move(candidate);
-                }
-            }
-        }
-        return std::move(*best);
     }
 
     game_string targeting_max_cards::get_error(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &targets) const {

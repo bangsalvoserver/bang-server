@@ -7,28 +7,22 @@
 
 namespace banggame {
 
+    enum class effect_target_type {
+        none,
+        player,
+        card,
+        integer,
+    };
+
     struct effect_vtable {
         std::string_view name;
 
         bool (*can_play)(const void *effect_value, card_ptr origin_card, player_ptr origin, const effect_context &ctx);
-        
-        game_string (*get_error)(const void *effect_value, card_ptr origin_card, player_ptr origin, const effect_context &ctx);
-        prompt_string (*on_prompt)(const void *effect_value, card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx);
-        int (*evaluate)(const void *effect_value, card_ptr origin_card, player_ptr origin, const effect_context &ctx);
-        void (*add_context)(const void *effect_value, card_ptr origin_card, player_ptr origin, effect_context &ctx);
-        void (*on_play)(const void *effect_value, card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx);
-
-        game_string (*get_error_player)(const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx);
-        prompt_string (*on_prompt_player)(const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx);
-        int (*evaluate_player)(const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx);
-        void (*add_context_player)(const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, effect_context &ctx);
-        void (*on_play_player)(const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx);
-        
-        game_string (*get_error_card)(const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx);
-        prompt_string (*on_prompt_card)(const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx);
-        int (*evaluate_card)(const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx);
-        void (*add_context_card)(const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, effect_context &ctx);
-        void (*on_play_card)(const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx);
+        game_string (*get_error)(const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, const effect_context &ctx);
+        prompt_string (*on_prompt)(const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, effect_flags flags, const effect_context &ctx);
+        int (*evaluate)(const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, const effect_context &ctx);
+        void (*add_context)(const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, effect_context &ctx);
+        void (*on_play)(const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, effect_flags flags, const effect_context &ctx);
     };
     
     inline bool effect_holder::can_play(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
@@ -36,63 +30,83 @@ namespace banggame {
     }
     
     inline game_string effect_holder::get_error(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
-        return type->get_error(effect_value, origin_card, origin, ctx);
+        return type->get_error(effect_value, origin_card, origin, nullptr, effect_target_type::none, ctx);
     }
 
     inline game_string effect_holder::get_error(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
-        return type->get_error_player(effect_value, origin_card, origin, target, ctx);
+        return type->get_error(effect_value, origin_card, origin, target, effect_target_type::player, ctx);
     }
 
     inline game_string effect_holder::get_error(card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx) const {
-        return type->get_error_card(effect_value, origin_card, origin, target, ctx);
+        return type->get_error(effect_value, origin_card, origin, target, effect_target_type::card, ctx);
+    }
+
+    inline game_string effect_holder::get_error(card_ptr origin_card, player_ptr origin, int target, const effect_context &ctx) const {
+        return type->get_error(effect_value, origin_card, origin, &target, effect_target_type::integer, ctx);
     }
 
     inline prompt_string effect_holder::on_prompt(card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx) const {
-        return type->on_prompt(effect_value, origin_card, origin, flags, ctx);
+        return type->on_prompt(effect_value, origin_card, origin, nullptr, effect_target_type::none, flags, ctx);
     }
 
     inline prompt_string effect_holder::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const {
-        return type->on_prompt_player(effect_value, origin_card, origin, target, flags, ctx);
+        return type->on_prompt(effect_value, origin_card, origin, target, effect_target_type::player, flags, ctx);
     }
 
     inline prompt_string effect_holder::on_prompt(card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx) const {
-        return type->on_prompt_card(effect_value, origin_card, origin, target, flags, ctx);
+        return type->on_prompt(effect_value, origin_card, origin, target, effect_target_type::card, flags, ctx);
+    }
+
+    inline prompt_string effect_holder::on_prompt(card_ptr origin_card, player_ptr origin, int target, effect_flags flags, const effect_context &ctx) const {
+        return type->on_prompt(effect_value, origin_card, origin, &target, effect_target_type::integer, flags, ctx);
     }
 
     inline int effect_holder::evaluate(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
-        return type->evaluate(effect_value, origin_card, origin, ctx);
+        return type->evaluate(effect_value, origin_card, origin, nullptr, effect_target_type::none, ctx);
     }
 
     inline int effect_holder::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
-        return type->evaluate_player(effect_value, origin_card, origin, target, ctx);
+        return type->evaluate(effect_value, origin_card, origin, target, effect_target_type::player, ctx);
     }
 
     inline int effect_holder::evaluate(card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx) const {
-        return type->evaluate_card(effect_value, origin_card, origin, target, ctx);
+        return type->evaluate(effect_value, origin_card, origin, target, effect_target_type::card, ctx);
+    }
+
+    inline int effect_holder::evaluate(card_ptr origin_card, player_ptr origin, int target, const effect_context &ctx) const {
+        return type->evaluate(effect_value, origin_card, origin, &target, effect_target_type::integer, ctx);
     }
 
     inline void effect_holder::add_context(card_ptr origin_card, player_ptr origin, effect_context &ctx) const {
-        type->add_context(effect_value, origin_card, origin, ctx);
+        type->add_context(effect_value, origin_card, origin, nullptr, effect_target_type::none, ctx);
     }
 
     inline void effect_holder::add_context(card_ptr origin_card, player_ptr origin, player_ptr target, effect_context &ctx) const {
-        type->add_context_player(effect_value, origin_card, origin, target, ctx);
+        type->add_context(effect_value, origin_card, origin, target, effect_target_type::player, ctx);
     }
 
     inline void effect_holder::add_context(card_ptr origin_card, player_ptr origin, card_ptr target, effect_context &ctx) const {
-        type->add_context_card(effect_value, origin_card, origin, target, ctx);
+        type->add_context(effect_value, origin_card, origin, target, effect_target_type::card, ctx);
+    }
+
+    inline void effect_holder::add_context(card_ptr origin_card, player_ptr origin, int target, effect_context &ctx) const {
+        type->add_context(effect_value, origin_card, origin, &target, effect_target_type::integer, ctx);
     }
 
     inline void effect_holder::on_play(card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx) const {
-        type->on_play(effect_value, origin_card, origin, flags, ctx);
+        type->on_play(effect_value, origin_card, origin, nullptr, effect_target_type::none, flags, ctx);
     }
 
     inline void effect_holder::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) const {
-        type->on_play_player(effect_value, origin_card, origin, target, flags, ctx);
+        type->on_play(effect_value, origin_card, origin, target, effect_target_type::player, flags, ctx);
     }
 
     inline void effect_holder::on_play(card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx) const {
-        type->on_play_card(effect_value, origin_card, origin, target, flags, ctx);
+        type->on_play(effect_value, origin_card, origin, target, effect_target_type::card, flags, ctx);
+    }
+
+    inline void effect_holder::on_play(card_ptr origin_card, player_ptr origin, int target, effect_flags flags, const effect_context &ctx) const {
+        type->on_play(effect_value, origin_card, origin, &target, effect_target_type::integer, flags, ctx);
     }
     
     template<utils::fixed_string Name> struct effect_vtable_map;
@@ -192,7 +206,7 @@ namespace banggame {
         void (*serialize_args)(const effect_holder &effect, json::string_writer &writer);
 
         std::generator<play_card_target> (*possible_targets)(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx);
-        scored_target (*random_target)(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx);
+        scored_target<play_card_target> (*random_target)(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx);
         game_string (*get_error)(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const play_card_target &target);
         prompt_string (*on_prompt)(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const play_card_target &target);
         void (*add_context)(card_ptr origin_card, player_ptr origin, const effect_holder &effect, effect_context &ctx, const play_card_target &target);
@@ -203,7 +217,7 @@ namespace banggame {
         return this->target->possible_targets(origin_card, origin, *this, ctx);
     }
 
-    inline scored_target effect_holder::random_target(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
+    inline scored_target<play_card_target> effect_holder::random_target(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
         return this->target->random_target(origin_card, origin, *this, ctx);
     }
 

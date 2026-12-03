@@ -1,6 +1,7 @@
 #include "tuco_franziskaner.h"
 
 #include "game/game_table.h"
+#include "game/bot_suggestion.h"
 
 #include "effects/base/draw.h"
 #include "effects/base/equip.h"
@@ -14,11 +15,15 @@ namespace banggame {
             }
         });
 
-        p->m_game->add_listener<event_type::evaluate_equip_card>(target_card, [=](player_ptr origin, card_ptr origin_card, player_ptr target, const effect_context &) {
-            if (origin == p && origin == target && origin_card->is_blue()) {
-                return -20;
+        p->m_game->add_listener<event_type::evaluate_equip_card>(target_card, [=](player_ptr origin, card_ptr origin_card, player_ptr target, const effect_context &ctx) -> std::optional<int> {
+            if (target == p && origin_card->is_blue()) {
+                if (bot_suggestion::is_friendly(bot_suggestion::get_alignment(origin, target))) {
+                    return -20;
+                } else {
+                    return 20;
+                }
             }
-            return 0;
+            return std::nullopt;
         });
     }
 }

@@ -62,9 +62,7 @@ namespace banggame {
         skip_turn,
         legend,
         removed,
-        winner,
-        positive_karma,
-        negative_karma
+        winner
     };
 
     enum class card_flag {

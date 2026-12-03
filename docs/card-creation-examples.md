@@ -26,7 +26,7 @@ All it takes is a block in `src/config/sets/base.yml` (or a dedicated expansion 
     - ranged_effect
 ```
 
-What happens at build time: `parse_bang_cards.py` reads this entry, resolves `steal` → `GET_EFFECT(steal)` (implemented in `effects/base/steal_destroy.cpp`) and `random_if_hand_card` → `TARGET_TYPE(random_if_hand_card)` (in `target_types/base/random_if_hand_card.cpp`), and generates the corresponding C++ initialization. **No C++ file needs to be touched.**
+What happens at build time: `parse_bang_cards.py` reads this entry, resolves `steal` → `GET_EFFECT(steal)` (implemented in `effects/base/steal_destroy.cpp`) and `random_if_hand_card` → `TARGET_TYPE(random_if_hand_card)` (header-only: `target_types/base/random_if_hand_card.h`), and generates the corresponding C++ initialization. **No C++ file needs to be touched.**
 
 Frontend step: add the entry in `Locale/<Language>/Cards.tsx` with a localized name and description, and the matching image in `public/cards/`. If you skip this, the card still works but shows up with only its technical identifier (`hideTitle: true`, per the fallback in `getCardRegistryEntry`).
 
@@ -122,7 +122,7 @@ Necessary steps:
 
 **Goal**: a character who, every time they take damage, automatically draws cards proportional to the damage taken — exactly *Bart Cassidy*. Useful as an example of an **event-driven ability with an asynchronous action**, more complex than a simple numeric modifier like Case 3.
 
-Real implementation (`effects/base/bart_cassidy.h/.cpp`):
+Simplified from the real implementation (`effects/base/bart_cassidy.h/.cpp`, which also defines an `on_prompt` using `prompts::prompt_target_ghost`):
 
 ```cpp
 // bart_cassidy.h
@@ -480,12 +480,10 @@ settings:
       rules:
         - tag_value(tag_type::strong)          # anything tagged "strong"
         - equip                                # then: any equip card
-        - pocket(pocket_type::player_table)    # then: prefer playing from the table
-        - pocket(pocket_type::player_hand)     # then: from hand
-        - pocket(pocket_type::player_character) # then: a character ability
+        - player_cards                         # then: character, table, or hand cards
         - tag_value_not(tag_type::pass_turn)   # then: anything that isn't just "pass"
 ```
-`settings.rules` is an ordered list of conditional groups. Each group has a `condition` on the bot's current player state and an ordered list of card predicates. The bot uses the first matching group's rules; the index of the first matching predicate determines an action's priority (no match comes last). Built-in conditions are `in_play` and `response`, but `DEFINE_BOT_CONDITION` in `game/bot_rules.h` makes the condition set extensible. Built-in card predicates (`pocket`, `pocket_not`, `equip`, `tag_value`, `tag_value_not`, `do_something`) match generic card properties. The YAML is compiled by `config/parse_bots.py` into the `bot_info` object, then consulted for each bot decision.
+`settings.rules` is an ordered list of conditional groups. Each group's `condition` examines the current player state, and its ordered `rules` list contains card predicates. The bot uses only the first group whose condition matches. The index of the first matching predicate is the action's priority; an action matching none of that group's rules comes after all listed priorities. If no group matches, the default priority is 0. Built-in conditions are `drawing_or_dismissable`, `response`, `sheriff_first_turn`, and `in_play`; `DEFINE_BOT_CONDITION` in `game/bot_rules.h` registers additional conditions. Built-in predicates are `player_cards`, `equip`, `tag_value`, `tag_value_not`, and `do_something`. `player_cards` matches cards from a player's character, table, or hand. `tag_value(tag)` matches a present tag, while `tag_value(tag, value)` matches that exact value; `tag_value_not` matches an absent tag or a value different from the supplied one. `do_something` matches any actual play, but not the null pass action. The YAML is compiled by `config/parse_bots.py` into `bot_info`, then consulted for each bot decision.
 
 So for a typical new card, "driving" bot behavior means picking the right tag, not touching this list at all. If your new card is a big, important one-shot play — say a brown card, **Last Stand**, that should be prioritized the way other high-impact plays are — just tag it the same way they are:
 ```yaml
@@ -524,12 +522,12 @@ which YAML can then reference exactly like any other rule, e.g. `color(card_colo
 
 Bot preferences belong in `evaluate`. Evaluation methods return an integer score: higher scores are preferred when the bot chooses among candidate targets or picks, and negative scores can discourage a candidate. Return `0` when the choice has no special preference. These scores never make an action illegal and do not affect human choices; use `get_error` only for actual rules violations.
 
-For example, if a healing card should favor friends, score its player target using the shared role heuristic:
+For example, if a healing card should favor friends, score its player target using the shared role heuristic, `bot_suggestion::get_alignment`:
 
 ```cpp
 struct effect_comrades_aid {
     int evaluate(card_ptr, player_ptr origin, player_ptr target) const {
-        if (bot_suggestion::is_target_friend(origin, target)) {
+        if (bot_suggestion::is_friendly(bot_suggestion::get_alignment(origin, target))) {
             return 5;
         }
         return -5;
@@ -543,15 +541,26 @@ struct effect_comrades_aid {
 
 Use the appropriate evaluation hook for the decision being made: `evaluate` on effects/equips/handlers, `evaluate_pick` on a pending card or player pick, `evaluate_resolve` for resolving a request, `evaluate_escape` for escaping, and `evaluate_redraw` for redraw decisions. Pick and resolve request interfaces default to `0`, so only override them when that request has a preference. Prefer shared helpers such as `bot_suggestion::evaluate_attack`, `evaluate_soft_attack`, and `evaluate_help` when their semantics fit.
 
+When a card needs its own judgment about a player target, call `bot_suggestion::get_alignment(origin, target)`, which returns a `player_alignment` from the point of view of `origin`:
+
+| Value | Meaning |
+|-------|---------|
+| `enemy` | The bot is confident the target is hostile (known role, accumulated karma, or free-for-all). |
+| `maybe_enemy` | The target's side is not certain, but a hidden-role bot with no better information should still treat it as a likely enemy (for example, a Sheriff or Deputy looking at a player with neutral karma). |
+| `friendly` | The target is an ally. `origin` is always friendly to itself. |
+| `neutral` | The target is neither a friend nor a worthwhile enemy (for example, a Renegade looking at a player it does not need to fight yet, or any target in a 3-player game that is not its designated opponent). |
+
+Handle all four values explicitly in a `switch`. Most effects treat `enemy` and `maybe_enemy` the same way, but effects where a mistaken target is costly (such as placing Jail) should accept only `enemy` and score `maybe_enemy` like `neutral`.
+
 Keep `on_prompt` for human-facing warnings or confirmations, such as target immunity. A prompt can still cause the bot's verifier to retry a candidate, so bot-only preference prompts should be migrated to `evaluate` rather than added to new effects.
 
 ---
 
 ## Case 11 — Scoring targets for bots
 
-Target handlers use `random_max_element` to select among legal targets with the highest score. Effects provide that score through `evaluate`: `bot_suggestion::evaluate_attack` accounts for damage and lethal HP, while `bot_suggestion::evaluate_soft_attack` uses `action_type::neutral` and ignores HP. For effects that hit several players, `targeting_players::random_target` sums the evaluation for each affected player. Equal-scoring target choices remain random.
+Target handlers use `random_max_element` to select among legal targets with the highest score. Effects provide that score through `evaluate`: `bot_suggestion::evaluate_attack` accounts for damage and lethal HP, while `bot_suggestion::evaluate_soft_attack` ignores HP and treats `enemy` and `maybe_enemy` targets alike. For effects that hit several players, `targeting_players::random_target` sums the evaluation for each affected player. Equal-scoring target choices remain random.
 
-For example, `effect_bang::evaluate` delegates to `evaluate_attack`, so the bot considers alignment and whether the target is close to death. A non-damaging effect that should prefer enemies can use `evaluate_soft_attack` instead. The scoring affects bot target selection without making an otherwise legal choice invalid for a human or bot.
+For example, `effect_bang::evaluate` delegates to `evaluate_attack`, so the bot considers alignment (`enemy` scores higher than `maybe_enemy`) and whether the target is close to death. A non-damaging effect that should prefer enemies can use `evaluate_soft_attack` instead. The scoring affects bot target selection without making an otherwise legal choice invalid for a human or bot.
 
 ---
 
