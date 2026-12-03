@@ -17,9 +17,17 @@ namespace banggame {
         return {};
     }
 
-    int equip_wanted::evaluate(card_ptr, player_ptr origin, player_ptr target) const {
-        if (bot_suggestion::is_target_enemy(origin, target, bot_suggestion::action_type::jail)) return 5;
-        return bot_suggestion::is_target_friend(origin, target) ? -5 : -1;
+    int equip_wanted::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        switch (bot_suggestion::get_alignment(origin, target)) {
+        case bot_suggestion::player_alignment::enemy:
+            return 5;
+        case bot_suggestion::player_alignment::friendly:
+            return -5;
+        case bot_suggestion::player_alignment::maybe_enemy:
+        case bot_suggestion::player_alignment::neutral:
+        default:
+            return -1;
+        }
     }
 
     void equip_wanted::on_enable(card_ptr target_card, player_ptr p) const {

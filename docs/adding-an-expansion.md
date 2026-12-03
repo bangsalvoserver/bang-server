@@ -38,9 +38,9 @@ even if it introduces no cards at all (like `ghost_cards`), because it's this ma
 
 ## 2. The "ruleset": where an expansion's global rules live
 
-A YAML `!include` is used when the expansion introduces **cards with effects**. But an expansion often also (or only) introduces **a rule that always applies**, regardless of which cards get drawn — for example, in *Dodge City*, green cards get "deactivated" after their first use in a turn, regardless of which specific green card it is. This rule lives in the expansion folder's `ruleset.cpp` file, not in a single card.
+A YAML `!include` is used when the expansion introduces **cards with effects**. But an expansion often also (or only) introduces **a rule that always applies**, regardless of which cards get drawn — for example, in *Dodge City*, green cards are marked inactive when they are put into play and cannot be used until the end of that turn, regardless of which specific green card it is. This rule lives in the expansion folder's `ruleset.cpp` file, not in a single card.
 
-Real, simplified example (`effects/dodgecity/ruleset.cpp`):
+Real, simplified example (`effects/dodgecity/ruleset.cpp`; the actual file also handles auto-discard of green cards and uses a shared `event_card_key` to track which green cards were equipped this turn):
 
 ```cpp
 struct ruleset_dodgecity {
@@ -51,7 +51,7 @@ DEFINE_RULESET(dodgecity, ruleset_dodgecity)
 
 ```cpp
 void ruleset_dodgecity::on_apply(game_ptr game) const {
-    // Any green card played gets deactivated for the rest of the turn...
+    // Any green card put into play is inactive until the end of that turn...
     game->add_listener<event_type::on_equip_card>({nullptr, 5}, [=](player_ptr origin, player_ptr target, card_ptr target_card, const effect_context &ctx) {
         if (target_card->is_green()) {
             target_card->set_inactive(true);
@@ -86,7 +86,7 @@ bool ruleset_legends::is_valid_with(const expansion_set &set) const {
 }
 ```
 
-This prevents *Legends* from being activated without also activating *Legends (Base game mods)* — the combination gets rejected by `validate_expansions()` (called when the client sends `lobby_game_options`, in `game_options.cpp`). If your `struct` doesn't define `is_valid_with`, the framework falls back to a default that **always accepts** (no constraint) — see the `TRY_RETURN(...)` pattern in `vtable_build.h`.
+This prevents *Legends* from being activated without also activating *Legends (Base game mods)* — the combination gets rejected by `validate_expansions()` (defined in `game/expansion_set.cpp`, called from `game_options.cpp` when the client sends `lobby_game_options`). If your `struct` doesn't define `is_valid_with`, the framework falls back to a default that **always accepts** (no constraint) — see the `TRY_RETURN(...)` pattern in `vtable_build.h`.
 
 ---
 
@@ -154,11 +154,17 @@ main_deck:
       - strong(1)
 ```
 
-### 4.2 Registration in the index (`src/config/bang_cards.yml`)
+### 4.2 Registration in the index (`src/config/bang_cards.yml`) and in the build dependencies
 
 ```yaml
 dustdevil: !include sets/dustdevil.yml
 ```
+
+Also add the new file to the `DEPENDS` list of the `bang_cards.cpp` custom command in `src/config/CMakeLists.txt`:
+```cmake
+        sets/dustdevil.yml
+```
+The list is maintained by hand: if you forget it, editing the YAML will not trigger regeneration of `bang_cards.cpp` and the build will silently use stale card data.
 
 ### 4.3 The C++ ruleset (`src/effects/dustdevil/ruleset.h` + `.cpp`)
 
@@ -266,7 +272,7 @@ If the expansion depended on another one, or was incompatible with it (like `is_
 | Step | Files involved | Always required? |
 |---|---|---|
 | Define the expansion's cards | `config/sets/<expansion>.yml` | Only if the expansion introduces physical cards |
-| Register the expansion in the index | `config/bang_cards.yml` | **Yes, always** (even with `{}` if there are no cards) |
+| Register the expansion in the index | `config/bang_cards.yml` **and** the `DEPENDS` list in `config/CMakeLists.txt` | **Yes, always** (even with `{}` if there are no cards) |
 | Implement global rules | `effects/<expansion>/ruleset.h/.cpp` with `DEFINE_RULESET` | Yes, unless the expansion is *purely* a list of cards reusing existing effects with no cross-cutting rule |
 | Declare compatibility/dependencies | `is_valid_with` in the ruleset | Only if the expansion requires or excludes other expansions |
 | New expansion-specific effects/targets | `effects/<expansion>/*.cpp`, `target_types/<expansion>/*.cpp` | Only if the cards can't be expressed with existing building blocks (see previous guide) |

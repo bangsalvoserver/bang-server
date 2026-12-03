@@ -49,7 +49,7 @@ namespace banggame {
         }
 
         int evaluate_pick(card_ptr target_card) const override {
-            bool enemy = bot_suggestion::is_target_enemy(target, saved);
+            bool enemy = bot_suggestion::is_enemy(bot_suggestion::get_alignment(target, saved));
             bool picks_hand = target_card->pocket == pocket_type::player_hand;
             return enemy == picks_hand ? 5 : -5;
         }

@@ -79,8 +79,6 @@ namespace banggame {
         legend [[=ignore_flag]],
         removed,
         winner,
-        positive_karma [[=ignore_flag]],
-        negative_karma [[=ignore_flag]],
     };
 
     static constexpr auto ignored_player_flags = ignored_bitset<player_flag>();

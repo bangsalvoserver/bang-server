@@ -7,6 +7,8 @@ main_deck:
     responses:
       - missed
       - cactus
+    tags:
+      - missedlike(1)
   - name: DRAGOON
     signs:
       - J spades
@@ -24,6 +26,8 @@ main_deck:
     color: brown
     responses:
       - evaded
+    tags:
+      - missedlike(1)
   - name: FULL_STEAM
     signs:
       - 2 spades
@@ -440,7 +444,7 @@ hidden:
       
   - name: LOUNGE_CAR
     responses:
-      - gift_card card | selection
+      - lounge_car_select card | selection
       - lounge_car_response player notself target_set
     tags:
       - preselect
@@ -449,7 +453,7 @@ hidden:
     responses:
       - mail_car_response
       - gift_card card | selection
-      - gift_card player alive notself
+      - gift_card_to player alive notself
     tags:
       - preselect
   

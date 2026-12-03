@@ -32,7 +32,7 @@ namespace banggame {
         };
 
         struct evaluate_locomotive {
-            using result_type = int;
+            using result_type = std::optional<int>;
             player_ptr origin;
             int locomotive_count;
         };

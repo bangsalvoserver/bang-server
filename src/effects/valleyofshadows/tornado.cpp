@@ -24,12 +24,12 @@ namespace banggame {
         request_tornado(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags = {})
             : request_picking(origin_card, origin, target, flags) {}
         
-        int evaluate_escape(player_ptr) const override {
+        int evaluate_escape(player_ptr owner) const override {
             return -5;
         }
 
         int evaluate_pick(card_ptr target_card) const override {
-            return bot_suggestion::evaluate_discard_card(target_card);
+            return bot_suggestion::evaluate_discard_card(target, target_card);
         }
         
         bool can_pick(card_ptr target_card) const override {
@@ -133,17 +133,20 @@ namespace banggame {
         return {};
     }
 
-    int effect_tornado2::evaluate(card_ptr, player_ptr origin, player_ptr target) const {
+    int effect_tornado2::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
         int cards_gained = std::min(2, static_cast<int>(target->get_prev_player()->m_hand.size()));
         int cards_lost = std::min(2, static_cast<int>(target->m_hand.size()));
 
-        if (bot_suggestion::is_target_friend(origin, target)) {
-            return (cards_gained - cards_lost) * 5;
-        }
-        if (bot_suggestion::is_target_enemy(origin, target)) {
+        switch (bot_suggestion::get_alignment(origin, target)) {
+        case bot_suggestion::player_alignment::enemy:
+        case bot_suggestion::player_alignment::maybe_enemy:
             return (cards_gained - cards_lost) * -5;
+        case bot_suggestion::player_alignment::friendly:
+            return (cards_gained - cards_lost) * 5;
+        case bot_suggestion::player_alignment::neutral:
+        default:
+            return 0;
         }
-        return 0;
     }
     
     void effect_tornado2::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) const {
@@ -156,14 +159,14 @@ namespace banggame {
 
     int effect_tornado2_response::evaluate(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
         int score = 0;
-        for (card_ptr target_card : ctx.get_all<contexts::selected_card>()) {
-            score += bot_suggestion::evaluate_discard_card(target_card);
+        for (card_ptr target_card : ctx.get_all<contexts::gifted_card>()) {
+            score += bot_suggestion::evaluate_discard_card(origin, target_card);
         }
         return score;
     }
 
     void effect_tornado2_response::on_play(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
         auto req = origin->m_game->top_request<request_tornado2>();
-        req->on_resolve(ctx.get_all<contexts::selected_card>() | rn::to<card_list>());
+        req->on_resolve(ctx.get_all<contexts::gifted_card>() | rn::to<card_list>());
     }
 }

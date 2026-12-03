@@ -47,8 +47,8 @@ namespace banggame {
         }
     };
 
-    int effect_circus_wagon::evaluate(card_ptr, player_ptr origin, player_ptr target) const {
-        if (bot_suggestion::is_target_enemy(origin, target)) {
+    int effect_circus_wagon::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        if (bot_suggestion::is_enemy(bot_suggestion::get_alignment(origin, target))) {
             if (rn::any_of(target->m_table, [](card_ptr c) { return c->has_tag(tag_type::jail); })) {
                 return -10;
             } else {

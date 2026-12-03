@@ -59,6 +59,7 @@ namespace banggame {
         bool prompt_target_immunity = false;
         bool allow_bot_rejoin = false;
         bool only_base_characters = false;
+        bool instant_initial_draw = false;
 
         [[=transform(clamp_value(0, 30))]]
         int scenario_deck_size = 12;

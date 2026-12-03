@@ -5,23 +5,32 @@
 
 namespace banggame::bot_suggestion {
 
-    enum class action_type {
-        neutral,
-        damage,
-        jail,
+    enum class player_alignment {
+        enemy,
+        maybe_enemy,
+        friendly,
+        neutral
     };
 
-    void signal_hostile_action(player_ptr origin, const_player_ptr target, effect_flags flags = {});
+    inline bool is_enemy(player_alignment alignment) {
+        return alignment == player_alignment::enemy || alignment == player_alignment::maybe_enemy;
+    }
 
-    void signal_helpful_action(player_ptr origin, const_player_ptr target, effect_flags flags = {});
+    inline bool is_friendly(player_alignment alignment) {
+        return alignment == player_alignment::friendly;
+    }
+
+    void signal_hostile_action(player_ptr origin, player_ptr target, effect_flags flags = {});
+
+    void signal_helpful_action(player_ptr origin, player_ptr target, effect_flags flags = {});
+
+    void on_role_revealed(player_ptr revealed);
 
     void signal_remove_card(player_ptr origin, const_card_ptr target_card, effect_flags flags = {});
 
-    bool is_target_enemy(const_player_ptr origin, const_player_ptr target, action_type type = action_type::neutral);
+    player_alignment get_alignment(const_player_ptr origin, const_player_ptr target);
 
-    bool is_target_friend(const_player_ptr origin, const_player_ptr target);
-
-    int evaluate_attack(const_player_ptr origin, const_player_ptr target);
+    int evaluate_attack(const_player_ptr origin, const_player_ptr target, int damage = 1);
 
     int evaluate_soft_attack(const_player_ptr origin, const_player_ptr target);
 
@@ -29,7 +38,9 @@ namespace banggame::bot_suggestion {
 
     int evaluate_target_card(const_player_ptr origin, const_card_ptr target_card);
 
-    int evaluate_discard_card(const_card_ptr target_card);
+    int evaluate_draw_card(const_player_ptr origin, const_card_ptr target_card);
+
+    int evaluate_discard_card(const_player_ptr origin, const_card_ptr target_card);
 
 }
 

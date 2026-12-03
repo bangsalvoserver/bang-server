@@ -2,6 +2,7 @@
 #define __TARGET_TYPE_NONE_H__
 
 #include "cards/card_effect.h"
+#include "game/prompts.h"
 
 namespace banggame {
 
@@ -14,8 +15,8 @@ namespace banggame {
             return !get_error(origin_card, origin, effect, ctx);
         }
 
-        std::pair<value_type, int> random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
-            if (effect.on_prompt(origin_card, origin, {}, ctx)) return { nullptr, -2 };
+        scored_target<value_type> random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
+            if (auto prompt = effect.on_prompt(origin_card, origin, {}, ctx)) return { nullptr, prompts::evaluate_prompt(prompt) };
             return { nullptr, effect.evaluate(origin_card, origin, ctx) };
         }
         
