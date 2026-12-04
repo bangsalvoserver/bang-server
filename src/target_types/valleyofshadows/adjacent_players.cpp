@@ -7,6 +7,8 @@
 
 namespace banggame {
 
+    static constexpr effect_flags flags { effect_flag::multi_target };
+
     static game_string check_second_target(card_ptr origin_card, player_ptr origin, player_ptr first_target, player_ptr second_target, const effect_context &ctx, int max_distance) {
         if (!second_target->alive()) {
             return {"ERROR_TARGET_DEAD", origin_card, second_target};
@@ -18,14 +20,6 @@ namespace banggame {
             return "ERROR_TARGETS_NOT_ADJACENT";
         }
         return {};
-    }
-
-    static effect_flags get_flags(const player_list &targets) {
-        effect_flags flags = effect_flag::multi_target;
-        if (targets.size() == 1) {
-            flags.add(effect_flag::single_target);
-        }
-        return flags;
     }
 
     std::generator<player_list> targeting_adjacent_players::possible_targets(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
@@ -56,7 +50,7 @@ namespace banggame {
             [&](const player_list &targets) {
                 int score = 0;
                 for (player_ptr target : targets) {
-                    if (auto prompt = effect.on_prompt(origin_card, origin, target, {}, ctx)) score += prompts::evaluate_prompt(prompt);
+                    if (auto prompt = effect.on_prompt(origin_card, origin, target, flags, ctx)) score += prompts::evaluate_prompt(prompt);
                     else score += effect.evaluate(origin_card, origin, target, ctx);
                 }
                 return score;
@@ -88,7 +82,6 @@ namespace banggame {
         if (targets.size() == 1 && origin->m_game->num_alive() > 2) {
             return {"PROMPT_SINGLE_TARGET", origin_card};
         }
-        effect_flags flags = get_flags(targets);
         return prompts::select_prompt(targets | rv::transform([&](player_ptr target) {
             return effect.on_prompt(origin_card, origin, target, flags, ctx);
         }));
@@ -101,7 +94,6 @@ namespace banggame {
     }
 
     void targeting_adjacent_players::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const player_list &targets) const {
-        effect_flags flags = get_flags(targets);
         for (player_ptr target : targets) {
             effect.on_play(origin_card, origin, target, flags, ctx);
         }

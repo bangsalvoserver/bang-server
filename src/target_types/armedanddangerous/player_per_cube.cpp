@@ -7,13 +7,7 @@
 
 namespace banggame {
 
-    static effect_flags get_flags(const targeting_player_per_cube::value_type &target) {
-        effect_flags flags = effect_flag::multi_target;
-        if (target.players.size() == 1) {
-            flags.add(effect_flag::single_target);
-        }
-        return flags;
-    }
+    static constexpr effect_flags flags { effect_flag::multi_target };
 
     bool targeting_player_per_cube::is_possible(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
         return contains_at_least(target_player.possible_targets(origin_card, origin, effect, ctx), extra_players);
@@ -25,7 +19,7 @@ namespace banggame {
         auto players = target_player.possible_targets(origin_card, origin, effect, ctx);
 
         auto evaluate_fun = [&](player_ptr target) {
-            if (auto prompt = effect.on_prompt(origin_card, origin, target, {}, ctx)) return prompts::evaluate_prompt(prompt);
+            if (auto prompt = effect.on_prompt(origin_card, origin, target, flags, ctx)) return prompts::evaluate_prompt(prompt);
             return effect.evaluate(origin_card, origin, target, ctx);
         };
 
@@ -55,8 +49,6 @@ namespace banggame {
     }
 
     prompt_string targeting_player_per_cube::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) const {
-        effect_flags flags = get_flags(target);
-
         return prompts::select_prompt(rv::concat(
             rv::single(target_cubes.on_prompt(origin_card, origin, effect, ctx, target.cubes)),
 
@@ -74,8 +66,6 @@ namespace banggame {
     }
 
     void targeting_player_per_cube::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) const {
-        effect_flags flags = get_flags(target);
-
         target_cubes.on_play(origin_card, origin, effect, ctx, target.cubes);
         for (player_ptr target : target.players) {
             effect.on_play(origin_card, origin, target, flags, ctx);
