@@ -6,6 +6,7 @@
 namespace banggame {
 
     int count_missed_cards(player_ptr origin, bool include_hand_cards);
+    bool no_visible_missed_cards(player_ptr target);
 
     struct effect_missed {
         bool can_play(card_ptr origin_card, player_ptr origin, const effect_context &ctx = {}) const;

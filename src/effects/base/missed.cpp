@@ -26,6 +26,14 @@ namespace banggame {
         }
         return count;
     }
+
+    bool no_visible_missed_cards(player_ptr target) {
+        if (target->m_game->check_flags(game_flag::hands_shown)) {
+            return count_missed_cards(target, true) == 0;
+        } else {
+            return target->empty_hand() && count_missed_cards(target, false) == 0;
+        }
+    }
     
     bool effect_missed::can_play(card_ptr origin_card, player_ptr origin, const effect_context &ctx) const {
         if (auto req = origin->m_game->top_request<interface_missable>(target_is{origin})) {

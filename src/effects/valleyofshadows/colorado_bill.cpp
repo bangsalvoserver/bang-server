@@ -13,7 +13,7 @@ namespace banggame {
     void equip_colorado_bill::on_enable(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->add_listener<event_type::apply_bang_modifier>(origin_card, [=](player_ptr e_origin, shared_request_bang req) {
             if (e_origin == origin) {
-                bool indifferent = req->unavoidable || (req->target->empty_hand() && count_missed_cards(req->target, false) == 0);
+                bool indifferent = req->unavoidable || no_visible_missed_cards(req->target);
                 origin->m_game->queue_request<request_check>(origin, origin_card, [=](card_sign sign) {
                     return draw_check_result {
                         .lucky = sign.is_spades(),
