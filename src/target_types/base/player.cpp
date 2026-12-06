@@ -12,7 +12,7 @@ namespace banggame {
     }
 
     prompt_string targeting_player::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, player_ptr target) const {
-        return effect.on_prompt(origin_card, origin, target, effect_flag::single_target, ctx);
+        return effect.on_prompt(origin_card, origin, target, {}, ctx);
     }
 
     void targeting_player::add_context(card_ptr origin_card, player_ptr origin, const effect_holder &effect, effect_context &ctx, player_ptr target) const {
@@ -21,7 +21,7 @@ namespace banggame {
     }
 
     void targeting_player::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, player_ptr target) const {
-        effect.on_play(origin_card, origin, target, effect_flag::single_target, ctx);
+        effect.on_play(origin_card, origin, target, {}, ctx);
     }
 
 }

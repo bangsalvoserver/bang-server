@@ -29,7 +29,6 @@ namespace banggame {
         is_missed,
         is_prompt,
         play_as_bang,
-        single_target,
         multi_target,
         target_players,
     };

@@ -104,7 +104,7 @@ namespace banggame {
         }
 
         static format_arg_value make_value(const_card_ptr value) {
-            return {static_cast<small_int_t>(get_card_id(value)), format_arg_type::format_card};
+            return {static_cast<small_int_t>(get_card_order(value)), format_arg_type::format_card};
         }
 
         static format_arg_value make_value(const_player_ptr value) {

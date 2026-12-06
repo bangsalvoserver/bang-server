@@ -46,7 +46,7 @@ namespace banggame {
 
     struct unknown_card {
         card_ptr card;
-        card_data info;
+        int order;
     };
 
     using unknown_card_list = std::vector<unknown_card>;
@@ -73,8 +73,12 @@ namespace banggame {
 
     namespace game_updates {
 
+        struct add_card_data {
+            int order;
+            card_data data;
+        };
+
         struct preload_assets {
-            std::vector<std::string> images;
             std::vector<sound_id> sounds;
         };
 
@@ -168,11 +172,11 @@ namespace banggame {
 
         struct show_card {
             card_ptr card;
-            card_data info;
+            int order;
             animation_duration duration;
 
-            show_card(card_ptr card, const card_data &info, bool instant = false)
-                : card{card}, info{info}
+            show_card(card_ptr card, int order, bool instant = false)
+                : card{card}, order{order}
                 , duration{instant ? durations.instant : durations.flip_card} {}
         };
 
@@ -188,11 +192,11 @@ namespace banggame {
         struct exchange_card {
             card_ptr card;
             card_ptr new_card;
-            card_data info;
+            int order;
             animation_duration duration;
 
-            exchange_card(card_ptr card, card_ptr new_card, const card_data &info, bool instant = false)
-                : card{card}, new_card{new_card}, info{info}
+            exchange_card(card_ptr card, card_ptr new_card, int order, bool instant = false)
+                : card{card}, new_card{new_card}, order{order}
                 , duration{instant ? durations.instant : durations.flip_card} {}
         };
 
@@ -332,6 +336,7 @@ namespace banggame {
     }
 
     using game_update = std::variant<
+        game_updates::add_card_data,
         game_updates::preload_assets,
         game_updates::game_error,
         game_updates::game_log,

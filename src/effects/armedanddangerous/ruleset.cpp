@@ -52,5 +52,12 @@ namespace banggame {
         game->add_listener<event_type::on_discard_all>(nullptr, [](player_ptr target) {
             drop_all_cubes(target->get_character());
         });
+
+        game->add_listener<event_type::evaluate_equip_card>(nullptr, [](player_ptr origin, card_ptr origin_card, player_ptr target, const effect_context &ctx) -> std::optional<int> {
+            if (origin == target && origin_card->is_orange()) {
+                return 2;
+            }
+            return std::nullopt;
+        });
     }
 }

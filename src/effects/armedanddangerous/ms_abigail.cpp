@@ -13,7 +13,7 @@ namespace banggame {
     bool effect_ms_abigail::can_escape(player_ptr origin, card_ptr origin_card, effect_flags flags) {
         return origin && origin_card
             && origin_card->is_brown()
-            && flags.check(effect_flag::single_target)
+            && !flags.check(effect_flag::multi_target)
             && origin_card->sign.is_jack_to_ace();
     }
 

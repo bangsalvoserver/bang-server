@@ -9,6 +9,8 @@
 
 namespace banggame {
 
+    static constexpr effect_flags flags { effect_flag::multi_target, effect_flag::target_players };
+
     static auto cards_target_set(const_player_ptr origin, const_card_ptr origin_card, card_filter_bitset filter, player_ptr target, const effect_context &ctx) {
         auto is_valid = [=, &ctx](card_ptr target_card) -> bool {
             return !check_card_filter(origin_card, origin, filter, target_card, ctx);
@@ -19,17 +21,9 @@ namespace banggame {
         );
     }
 
-    static effect_flags get_flags(const card_list &target) {
-        effect_flags flags { effect_flag::multi_target, effect_flag::target_players };
-        if (target.size() == 1) {
-            flags.add(effect_flag::single_target);
-        }
-        return flags;
-    }
-
     scored_target<card_list> targeting_card_per_player::random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
         auto evaluate_fun = [&](card_ptr target_card) {
-            if (auto prompt = effect.on_prompt(origin_card, origin, target_card, {}, ctx)) return prompts::evaluate_prompt(prompt);
+            if (auto prompt = effect.on_prompt(origin_card, origin, target_card, flags, ctx)) return prompts::evaluate_prompt(prompt);
             return effect.evaluate(origin_card, origin, target_card, ctx);
         };
 
@@ -72,7 +66,6 @@ namespace banggame {
         if (target_cards.empty()) {
             return {"PROMPT_CARD_NO_EFFECT", origin_card};
         }
-        effect_flags flags = get_flags(target_cards);
         return prompts::select_prompt_fallback_empty(target_cards | rv::transform([&](card_ptr target_card) {
             return effect.on_prompt(origin_card, origin, target_card, flags, ctx);
         }));
@@ -85,7 +78,6 @@ namespace banggame {
     }
 
     void targeting_card_per_player::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &target_cards) const {
-        effect_flags flags = get_flags(target_cards);
         for (card_ptr target_card : target_cards) {
             if (target_card->pocket == pocket_type::player_hand) {
                 effect.on_play(origin_card, origin, target_card->owner->random_hand_card(), flags, ctx);

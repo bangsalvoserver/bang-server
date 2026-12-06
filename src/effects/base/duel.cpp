@@ -38,7 +38,7 @@ namespace banggame {
         }
 
         int evaluate_resolve() const override {
-            if (target->is_ghost() || target->m_hp <= 2) {
+            if (origin == target || target->is_ghost() || target->m_hp <= 2) {
                 return -5;
             } else {
                 return 0;
@@ -87,7 +87,28 @@ namespace banggame {
         return {};
     }
 
+    static int estimate_target_bangs(player_ptr target) {
+        if (target->m_game->check_flags(game_flag::hands_shown)) {
+            return rn::count_if(target->m_hand, [&](card_ptr c) { return c->is_bang_card(target); });
+        }
+        int n = 3; // estimate 1/n cards are bang
+        if (target->check_player_flags(player_flag::treat_any_as_bang)) {
+            n = 1;
+        } else if (target->check_player_flags(player_flag::treat_missed_as_bang)) {
+            n = 2;
+        }
+        return (target->m_hand.size() + n - 1) / n;
+    }
+
     int effect_duel::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        if (!origin->is_ghost()) {
+            int origin_bangs = rn::count_if(origin->m_hand, [&](card_ptr c) { return c != origin_card && c->is_bang_card(origin); });
+            int target_bangs = estimate_target_bangs(target);
+
+            if (origin_bangs < target_bangs) {
+                return -20;
+            }
+        }
         return bot_suggestion::evaluate_attack(origin, target);
     }
 

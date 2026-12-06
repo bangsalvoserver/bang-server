@@ -29,7 +29,9 @@ namespace banggame {
     }
 
     bool rule_equip::operator()(card_node node) const {
-        return node && node->card->is_equip_card();
+        return node
+            && node->card->pocket == pocket_type::player_hand
+            && node->card->is_equip_card();
     }
 
     bool rule_tag_value::operator()(card_node node) const {

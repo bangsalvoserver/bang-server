@@ -29,7 +29,7 @@ namespace banggame {
                     targeting_card::possible_targets(origin_card, origin, effect, ctx),
                     origin->m_game->bot_rng,
                     [&](card_ptr target_card) {
-                        if (auto prompt = effect.on_prompt(origin_card, origin, target_card, effect_flag::single_target, ctx)) return prompts::evaluate_prompt(prompt);
+                        if (auto prompt = effect.on_prompt(origin_card, origin, target_card, {}, ctx)) return prompts::evaluate_prompt(prompt);
                         return effect.evaluate(origin_card, origin, target_card, ctx);
                     }
                 );

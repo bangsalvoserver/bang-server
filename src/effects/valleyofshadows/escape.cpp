@@ -44,7 +44,6 @@ namespace banggame {
                 || origin_card->deck == card_deck_type::goldrush
                 || origin_card->deck == card_deck_type::train)
             && !flags.check(effect_flag::is_bang)
-            && flags.check(effect_flag::single_target)
             && !flags.check(effect_flag::multi_target);
     }
     

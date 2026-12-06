@@ -51,7 +51,7 @@ namespace banggame {
         equip_add_flag{player_flag::keep_alive}.on_disable(target_card, target);
     }
 
-    void equip_coffin_nodisable::on_disable(card_ptr target_card, player_ptr target) const {
+    void equip_coffin::on_exit(card_ptr target_card, player_ptr target) const {
         target->m_game->remove_listeners({ target_card, 50 });
     }
 }

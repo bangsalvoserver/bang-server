@@ -24,36 +24,15 @@
 namespace banggame {
 
     static game_updates::preload_assets make_preload_assets_update(game_ptr table) {
-        std::unordered_set<std::string> images;
-        for (const card_data &card : table->m_cards_storage | rv::values) {
-            if (!card.image.empty()) {
-                if (card.image.contains('/')) {
-                    images.emplace(card.image);
-                } else {
-                    images.emplace(std::format("{}/{}", card.deck, card.image));
-                }
-            }
-            switch (card.deck) {
-            case card_deck_type::none:
-            case card_deck_type::locomotive:
-            case card_deck_type::legends:
-                break;
-            default:
-                images.emplace(std::format("backface/{}", card.deck));
-            }
-        }
-
-        std::unordered_set<sound_id> sounds = bang_cards.expansions
-            | rv::values
-            | rv::filter([&](const expansion_data &data) {
-                return !data.expansion || table->m_options.expansions.contains(data.expansion);
-            })
-            | rv::for_each(&expansion_data::sounds)
-            | rn::to<std::unordered_set>();
-        
         return {
-            .images {images | rn::to<std::vector>()},
-            .sounds {sounds | rn::to<std::vector>()}
+            .sounds = bang_cards.expansions
+                | rv::values
+                | rv::filter([&](const expansion_data &data) {
+                    return !data.expansion || table->m_options.expansions.contains(data.expansion);
+                })
+                | rv::for_each(&expansion_data::sounds)
+                | rn::to<std::unordered_set>()
+                | rn::to<std::vector>()
         };
     }
 
@@ -76,7 +55,7 @@ namespace banggame {
                 visited_cards.add(target_card);
 
                 if (!target_card->visibility.matches(owner)) {
-                    result.emplace_back(target_card, *target_card);
+                    result.emplace_back(target_card, target_card->order);
                 }
             }
         };
@@ -207,6 +186,19 @@ namespace banggame {
             callback(serialize_update(update));
         };
 
+        std::vector<const_card_ptr> cards_by_order;
+        cards_by_order.reserve(m_cards_storage.size());
+
+        for (const card &c : m_cards_storage | rv::values) {
+            cards_by_order.push_back(&c);
+        }
+
+        rn::sort(cards_by_order, {}, &card::order);
+
+        for (const_card_ptr c : cards_by_order) {
+            yield_update(game_updates::add_card_data{ c->order, *c });
+        }
+
         yield_update(make_preload_assets_update(this));
 
         yield_update(game_updates::player_add{ m_players });
@@ -226,7 +218,7 @@ namespace banggame {
             }
             for (card_ptr c : range) {
                 if (c->get_visibility() == card_visibility::shown) {
-                    yield_update(game_updates::show_card{ c, *c, true });
+                    yield_update(game_updates::show_card{ c, c->order, true });
                 }
                 for (const auto &[token, count] : c->tokens) {
                     if (count > 0) {
@@ -322,7 +314,7 @@ namespace banggame {
 
             for (card_ptr c : target->m_characters) {
                 if (c->get_visibility() == card_visibility::show_owner) {
-                    yield_update(game_updates::show_card{ c, *c, true });
+                    yield_update(game_updates::show_card{ c, c->order, true });
                 }
             }
 
@@ -330,7 +322,7 @@ namespace banggame {
                 for (player_ptr p : m_players) {
                     for (card_ptr c : p->m_hand) {
                         if (c->visibility.matches(target)) {
-                            yield_update(game_updates::show_card{ c, *c, true });
+                            yield_update(game_updates::show_card{ c, c->order, true });
                         }
                     }
                 }
@@ -338,7 +330,7 @@ namespace banggame {
 
             for (card_ptr c : m_selection) {
                 if (c->visibility.matches(target)) {
-                    yield_update(game_updates::show_card{ c, *c, true });
+                    yield_update(game_updates::show_card{ c, c->order, true });
                 }
             }
 

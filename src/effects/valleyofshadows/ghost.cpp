@@ -27,7 +27,7 @@ namespace banggame {
         return bot_suggestion::evaluate_help(origin, target);
     }
     
-    void equip_ghost::on_enable(card_ptr target_card, player_ptr target) const {
+    void equip_ghost::on_enter(card_ptr target_card, player_ptr target) const {
         if (!target->in_game()) {
             revive_character(target);
         }
@@ -35,7 +35,7 @@ namespace banggame {
         equip_add_flag{player_flag::keep_alive}.on_enable(target_card, target);
     }
     
-    void equip_ghost::on_disable(card_ptr target_card, player_ptr target) const {
+    void equip_ghost::on_exit(card_ptr target_card, player_ptr target) const {
         equip_add_flag{player_flag::keep_alive}.on_disable(target_card, target);
 
         if (!target->in_game()) {
