@@ -49,12 +49,12 @@ namespace banggame {
                     m_game->add_update(hide_to, game_updates::hide_card{ this, duration });
                 }
                 if (auto show_to = visibility - new_visibility) {
-                    m_game->add_update(show_to, game_updates::show_card{ this, *this, duration });
+                    m_game->add_update(show_to, game_updates::show_card{ this, order, duration });
                 }
             } else {
                 m_game->add_update(visibility | new_visibility, game_updates::hide_card{ this, duration });
                 if (auto show_to = visibility & new_visibility) {
-                    m_game->add_update(show_to, game_updates::show_card{ this, *this, duration });
+                    m_game->add_update(show_to, game_updates::show_card{ this, order, duration });
                 }
             }
         } else {
@@ -62,13 +62,13 @@ namespace banggame {
                 if (auto hide_to = visibility & new_visibility) {
                     m_game->add_update(hide_to, game_updates::hide_card{ this, duration });
                 }
-                m_game->add_update(visibility | new_visibility, game_updates::show_card{ this, *this, duration });
+                m_game->add_update(visibility | new_visibility, game_updates::show_card{ this, order, duration });
             } else {
                 if (auto hide_to = visibility - new_visibility) {
                     m_game->add_update(hide_to, game_updates::hide_card{ this, duration });
                 }
                 if (auto show_to = new_visibility - visibility) {
-                    m_game->add_update(show_to, game_updates::show_card{ this, *this, duration });
+                    m_game->add_update(show_to, game_updates::show_card{ this, order, duration });
                 }
             }
         }
@@ -129,7 +129,7 @@ namespace banggame {
         pocket = pocket_type::none;
         owner = nullptr;
 
-        m_game->add_update(game_updates::exchange_card{ this, new_card, *new_card, instant ? 0ms : durations.flip_card });
+        m_game->add_update(game_updates::exchange_card{ this, new_card, new_card->order, instant ? 0ms : durations.flip_card });
     }
 
     void card::set_inactive(bool new_inactive) {

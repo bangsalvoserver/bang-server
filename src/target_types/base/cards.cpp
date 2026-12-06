@@ -36,7 +36,7 @@ namespace banggame {
 
     prompt_string targeting_cards::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &targets) const {
         return prompts::select_prompt(targets | rv::transform([&](card_ptr c) {
-            return effect.on_prompt(origin_card, origin, c, effect_flag::multi_target, ctx);
+            return effect.on_prompt(origin_card, origin, c, {}, ctx);
         }));
     }
 
@@ -48,7 +48,7 @@ namespace banggame {
 
     void targeting_cards::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &targets) const {
         for (card_ptr c : targets) {
-            effect.on_play(origin_card, origin, c, effect_flag::multi_target, ctx);
+            effect.on_play(origin_card, origin, c, {}, ctx);
         }
     }
 

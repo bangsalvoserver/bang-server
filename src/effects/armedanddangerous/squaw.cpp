@@ -36,9 +36,9 @@ namespace banggame {
         card_ptr target_card = ctx.get<contexts::squaw_target>();
         if (target_card->owner) {
             if (ncubes != 0) {
-                return effect_steal{}.on_prompt(origin_card, origin, target_card, effect_flag::single_target);
+                return effect_steal{}.on_prompt(origin_card, origin, target_card);
             } else {
-                return effect_destroy{}.on_prompt(origin_card, origin, target_card, effect_flag::single_target);
+                return effect_destroy{}.on_prompt(origin_card, origin, target_card);
             }
         }
         return {};
@@ -52,9 +52,9 @@ namespace banggame {
         card_ptr target_card = ctx.get<contexts::squaw_target>();
         if (target_card->owner) {
             if (ncubes != 0) {
-                effect_steal{}.on_play(origin_card, origin, target_card, effect_flag::single_target);
+                effect_steal{}.on_play(origin_card, origin, target_card);
             } else {
-                effect_destroy{}.on_play(origin_card, origin, target_card, effect_flag::single_target);
+                effect_destroy{}.on_play(origin_card, origin, target_card);
             }
         }
     }

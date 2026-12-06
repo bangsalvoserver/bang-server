@@ -66,7 +66,6 @@ character:
     image: 28_steve_tengo
     equip:
       - steve_tengo
-      - steve_tengo_nodisable
     tags:
       - pardner(6)
 
@@ -87,7 +86,6 @@ main_deck:
     color: blue
     equip:
       - coffin
-      - coffin_nodisable
   # - name: UNDERTAKER
   # TODO: add role visibility by player
   #   image: 28_becchino

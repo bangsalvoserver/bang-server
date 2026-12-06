@@ -17,12 +17,11 @@ namespace banggame {
     game_string equip_horse::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target) const {
         if (auto it = rn::find_if(target->m_table, is_horse{origin_card}); it != target->m_table.end()) {
             return {"PROMPT_REPLACE", origin_card, *it};
-        } else {
-            return {};
         }
+        return {};
     }
 
-    void equip_horse::on_enable(card_ptr target_card, player_ptr target) const {
+    void equip_horse::on_enter(card_ptr target_card, player_ptr target) const {
         if (auto it = rn::find_if(target->m_table, is_horse{target_card}); it != target->m_table.end()) {
             target->discard_card(*it);
         }
