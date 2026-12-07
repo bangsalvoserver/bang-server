@@ -19,12 +19,16 @@ namespace banggame::bot_suggestion {
         p->m_bot_karma = std::clamp(p->m_bot_karma + delta, -karma_max, karma_max);
     }
 
-    static bool is_positive_karma(const_player_ptr p) {
-        return p->m_bot_karma >= karma_threshold;
-    }
+    enum class player_karma {
+        positive,
+        negative,
+        neutral
+    };
 
-    static bool is_negative_karma(const_player_ptr p) {
-        return p->m_bot_karma <= -karma_threshold;
+    static player_karma get_player_karma(const_player_ptr p) {
+        if (p->m_bot_karma >= karma_threshold) return player_karma::positive;
+        if (p->m_bot_karma <= -karma_threshold) return player_karma::negative;
+        return player_karma::neutral;
     }
 
     static int hostile_delta_known(player_role role) {
@@ -141,44 +145,41 @@ namespace banggame::bot_suggestion {
         }
     }
 
-    player_alignment get_alignment(const_player_ptr origin, const_player_ptr target) {
+    player_alignment get_alignment_by_role(const_player_ptr origin, const_player_ptr target) {
         if (origin == target) return player_alignment::friendly;
         if (origin->m_game->check_flags(game_flag::free_for_all)) return player_alignment::enemy;
 
         switch (origin->m_role) {
         case player_role::outlaw:
         case player_role::shadow_outlaw:
-            if (is_role_known(origin, target)) {
-                if (target->is_sheriff_or_deputy()) {
-                    return player_alignment::enemy;
-                } else if (target->is_outlaw()) {
-                    return player_alignment::friendly;
-                } else if (target->is_renegade()) {
-                    return player_alignment::maybe_enemy;
-                }
-            } else if (is_positive_karma(target)) {
+            switch (target->m_role) {
+            case player_role::sheriff:
+            case player_role::deputy:
+            case player_role::shadow_deputy:
                 return player_alignment::enemy;
-            } else if (is_negative_karma(target)) {
+            case player_role::outlaw:
+            case player_role::shadow_outlaw:
                 return player_alignment::friendly;
+            case player_role::renegade:
+                return player_alignment::maybe_enemy;
+            default:
+                return player_alignment::neutral;
             }
-            return player_alignment::neutral;
         case player_role::sheriff:
         case player_role::deputy:
         case player_role::shadow_deputy:
-            if (is_role_known(origin, target)) {
-                if (target->is_outlaw_or_renegade()) {
-                    return player_alignment::enemy;
-                } else if (target->is_sheriff_or_deputy()) {
-                    return player_alignment::friendly;
-                }
-            } else if (is_negative_karma(target)) {
-                if (!origin->is_sheriff() || rn::any_of(origin->m_game->m_players, [](player_ptr p) { return p->in_game() && p->is_outlaw(); })) {
-                    return player_alignment::enemy;
-                }
-            } else if (is_positive_karma(target)) {
+            switch (target->m_role) {
+            case player_role::outlaw:
+            case player_role::shadow_outlaw:
+            case player_role::renegade:
+                return player_alignment::enemy;
+            case player_role::sheriff:
+            case player_role::deputy:
+            case player_role::shadow_deputy:
                 return player_alignment::friendly;
+            default:
+                return player_alignment::maybe_enemy;
             }
-            return player_alignment::maybe_enemy;
         case player_role::renegade: {
             int num_law = 0;
             int num_bandit = 0;
@@ -191,31 +192,24 @@ namespace banggame::bot_suggestion {
             }
 
             if (num_bandit > num_law) {
-                if (is_role_known(origin, target)) {
-                    if (target->is_outlaw_or_renegade()) {
-                        return player_alignment::enemy;
-                    } else if (target->is_sheriff_or_deputy()) {
-                        return player_alignment::neutral;
-                    }
-                } else if (is_negative_karma(target)) {
+                switch (target->m_role) {
+                case player_role::outlaw:
+                case player_role::shadow_outlaw:
+                case player_role::renegade:
                     return player_alignment::enemy;
-                } else if (is_positive_karma(target)) {
+                case player_role::sheriff:
+                case player_role::deputy:
+                case player_role::shadow_deputy:
                     return player_alignment::neutral;
+                default:
+                    return player_alignment::maybe_enemy;
                 }
-                return player_alignment::maybe_enemy;
             } else if (num_law > 1) {
-                if (is_role_known(origin, target)) {
-                    if (target->is_deputy()) {
-                        return player_alignment::enemy;
-                    } else {
-                        return player_alignment::neutral;
-                    }
-                } else if (is_negative_karma(target)) {
-                    return player_alignment::neutral;
-                } else if (is_positive_karma(target)) {
+                if (target->is_deputy()) {
                     return player_alignment::enemy;
+                } else {
+                    return player_alignment::neutral;
                 }
-                return player_alignment::maybe_enemy;
             } else if (target->is_sheriff() && num_bandit > 0) {
                 return player_alignment::maybe_enemy;
             }
@@ -241,6 +235,68 @@ namespace banggame::bot_suggestion {
             }
         default:
             return player_alignment::neutral;
+        }
+    }
+
+    player_alignment get_alignment(const_player_ptr origin, const_player_ptr target) {
+        if (origin == target) return player_alignment::friendly;
+        if (origin->m_game->check_flags(game_flag::free_for_all)) return player_alignment::enemy;
+
+        if (is_role_known(origin, target)) {
+            return get_alignment_by_role(origin, target);
+        }
+
+        switch (origin->m_role) {
+        case player_role::outlaw:
+        case player_role::shadow_outlaw:
+            switch (get_player_karma(target)) {
+                case player_karma::positive: return player_alignment::enemy;
+                case player_karma::negative: return player_alignment::friendly;
+                case player_karma::neutral: return player_alignment::neutral;
+            }
+        case player_role::sheriff:
+        case player_role::deputy:
+        case player_role::shadow_deputy:
+            switch (get_player_karma(target)) {
+            case player_karma::positive:
+                return player_alignment::friendly;
+            case player_karma::negative:
+                if (!origin->is_sheriff() || rn::any_of(origin->m_game->m_players, [](player_ptr p) { return p->in_game() && p->is_outlaw(); })) {
+                    return player_alignment::enemy;
+                }
+                return player_alignment::maybe_enemy;
+            case player_karma::neutral:
+            default:
+                return player_alignment::maybe_enemy;
+            }
+        case player_role::renegade: {
+            int num_law = 0;
+            int num_bandit = 0;
+
+            for (player_ptr p : origin->m_game->m_players) {
+                if (p != origin && p->in_game()) {
+                    if (p->is_sheriff_or_deputy()) ++num_law;
+                    if (p->is_outlaw_or_renegade()) ++num_bandit;
+                }
+            }
+
+            if (num_bandit > num_law) {
+                switch (get_player_karma(target)) {
+                    case player_karma::negative: return player_alignment::enemy;
+                    case player_karma::positive: return player_alignment::neutral;
+                    case player_karma::neutral: return player_alignment::maybe_enemy;
+                }
+            } else if (num_law > 1) {
+                switch (get_player_karma(target)) {
+                    case player_karma::negative: return player_alignment::neutral;
+                    case player_karma::positive: return player_alignment::enemy;
+                    case player_karma::neutral: return player_alignment::maybe_enemy;
+                }
+            }
+            return player_alignment::enemy;
+        }
+        default:
+            return get_alignment_by_role(origin, target);
         }
     }
 

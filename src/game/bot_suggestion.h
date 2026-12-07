@@ -28,6 +28,8 @@ namespace banggame::bot_suggestion {
 
     void signal_remove_card(player_ptr origin, const_card_ptr target_card, effect_flags flags = {});
 
+    player_alignment get_alignment_by_role(const_player_ptr origin, const_player_ptr target);
+
     player_alignment get_alignment(const_player_ptr origin, const_player_ptr target);
 
     int evaluate_attack(const_player_ptr origin, const_player_ptr target, int damage = 1);
