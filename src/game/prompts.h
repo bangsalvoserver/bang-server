@@ -20,8 +20,6 @@ namespace banggame::prompts {
         }
         return score;
     }
-
-    using generator = std::generator<prompt_string>;
     
     template<typename R>
     concept prompt_range = rn::input_range<R> && std::convertible_to<rn::range_value_t<R>, prompt_string>;

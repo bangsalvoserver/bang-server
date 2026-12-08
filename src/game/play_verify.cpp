@@ -222,27 +222,20 @@ namespace banggame {
     }
 
     static prompt_string get_prompt_message(player_ptr origin, card_ptr origin_card, effect_list_type type, const target_list &targets, const target_selection_list &modifiers, const effect_context &ctx) {
-        return prompts::select_prompt([&] -> prompts::generator {
-            for (const target_selection &selection : modifiers) {
-                for (const auto &[target, effect] : rv::zip(selection.targets, selection.card->get_effect_list(selection.effect_list))) {
-                    co_yield effect.on_prompt(selection.card, origin, target, ctx);
-                }
-            }
+        return prompts::select_prompt(rv::concat(
+            modifiers | rv::for_each([&](const target_selection &selection) {
+                return rv::zip_transform([&](const play_card_target &target, const effect_holder &effect) {
+                    return effect.on_prompt(selection.card, origin, target, ctx);
+                }, selection.targets, selection.card->get_effect_list(selection.effect_list));
+            }),
 
-            if (type == effect_list_type::equip_effects) {
-                for (const auto &[target, effect] : rv::zip(targets, origin_card->equip_effects)) {
-                    co_yield effect.on_prompt(origin_card, origin, target, ctx);
-                }
+            rv::zip_transform([&](const play_card_target &target, const effect_holder &effect) {
+                return effect.on_prompt(origin_card, origin, target, ctx);;
+            }, targets, origin_card->get_effect_list(type)),
 
-                if (!ctx.contains<contexts::equip_target>()) {
-                    co_yield effect_equip_on{}.on_prompt(origin_card, origin, origin, ctx);
-                }
-            } else {
-                for (const auto &[target, effect] : rv::zip(targets, origin_card->get_effect_list(type))) {
-                    co_yield effect.on_prompt(origin_card, origin, target, ctx);
-                }
-            }
-        }());
+            rv::single(type == effect_list_type::equip_effects && !ctx.contains<contexts::equip_target>()
+                ? effect_equip_on{}.on_prompt(origin_card, origin, origin, ctx) : prompt_string{})
+        ));
     }
 
     static void log_played_card(card_ptr origin_card, player_ptr origin, effect_list_type type, const effect_context &ctx) {
