@@ -11,8 +11,7 @@ namespace banggame {
     scored_cube_list get_all_cubes(player_ptr origin, const effect_context &ctx) {
         scored_cube_list result;
         for (card_ptr slot : cube_slots(origin)) {
-            int count = slot->num_cubes();
-            count -= rn::count(ctx.get_all<contexts::selected_cube>(), slot);
+            int count = slot->num_cubes() - ctx.count<contexts::selected_cube>(slot);
 
             int score = 0;
             if (slot->pocket == pocket_type::player_character) {

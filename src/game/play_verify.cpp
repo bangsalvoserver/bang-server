@@ -287,7 +287,7 @@ namespace banggame {
     static void apply_target_list(player_ptr origin, card_ptr origin_card, effect_list_type type, const target_list &targets, const effect_context &ctx) {
         log_played_card(origin_card, origin, type, ctx);
 
-        if (!rn::contains(ctx.get_all<contexts::auto_discarded>(), origin_card)) {
+        if (!ctx.contains<contexts::auto_discarded>(origin_card)) {
             if (origin_card->pocket == pocket_type::player_hand) {
                 origin->discard_used_card(origin_card);
             } else {

@@ -66,7 +66,7 @@ namespace banggame {
 
     void equip_bomb::on_enable(card_ptr target_card, player_ptr target) const {
         target->m_game->add_listener<event_type::get_select_cubes_prompt>(target_card, [=](player_ptr origin, const effect_context &ctx) -> game_string {
-            if (origin == target && !target->is_ghost() && rn::count(ctx.get_all<contexts::selected_cube>(), target_card) >= target_card->num_cubes()) {
+            if (origin == target && !target->is_ghost() && ctx.count<contexts::selected_cube>(target_card) >= target_card->num_cubes()) {
                 return {"PROMPT_EXPLODE_BOMB", target_card};
             }
             return {};
