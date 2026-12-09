@@ -7,6 +7,9 @@
 namespace banggame {
 
     game_string targeting_player::get_error(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, player_ptr target) const {
+        if (ctx.contains<contexts::selected_player>(target)) {
+            return {"ERROR_DUPLICATED_PLAYER", target};
+        }
         MAYBE_RETURN(check_player_filter(origin_card, origin, player_filter, target, ctx));
         return effect.get_error(origin_card, origin, target, ctx);
     }

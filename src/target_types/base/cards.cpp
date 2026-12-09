@@ -24,14 +24,23 @@ namespace banggame {
         );
     }
 
+    game_string targeting_cards::get_error_base(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &targets) const {
+        card_set cards;
+        for (card_ptr target : targets) {
+            if (cards.contains(target)) {
+                return {"ERROR_DUPLICATED_CARD", target};
+            }
+            cards.add(target);
+            MAYBE_RETURN(target_card.get_error(origin_card, origin, effect, ctx, target));
+        }
+        return {};
+    }
+
     game_string targeting_cards::get_error(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &targets) const {
         if (targets.size() != ncards) {
             return "ERROR_INVALID_TARGETS";
         }
-        for (card_ptr c : targets) {
-            MAYBE_RETURN(target_card.get_error(origin_card, origin, effect, ctx, c));
-        }
-        return {};
+        return get_error_base(origin_card, origin, effect, ctx, targets);
     }
 
     prompt_string targeting_cards::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &targets) const {
