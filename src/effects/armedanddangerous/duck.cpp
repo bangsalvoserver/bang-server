@@ -23,7 +23,7 @@ namespace banggame {
     }
 
     int effect_duck::evaluate(card_ptr origin_card, player_ptr origin, int ncubes) const {
-        return ncubes;
+        return ncubes != 0 ? 1 : -1;
     }
 
     void effect_duck::on_play(card_ptr origin_card, player_ptr origin, int ncubes) const {

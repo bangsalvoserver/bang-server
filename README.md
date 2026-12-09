@@ -116,10 +116,10 @@ Contributions are welcome! Please open an issue or submit a pull request for any
 
 Consult the documentation:
 
-- [Module documentation - bang-server](docs/bang-server-module-documentation.md)
-- [Module documentation - bangweb (frontend)](docs/bangweb-frontend-documentation.md)
-- [Practical examples: how to create a new card in bang-server](docs/card-creation-examples.md)
-- [Practical example: adding an entire expansion](docs/adding-an-expansion.md)
+- [Module documentation - bang-server](https://github.com/bangsalvoserver/docs/blob/master/bang-server-module-documentation.md)
+- [Module documentation - bangweb (frontend)](https://github.com/bangsalvoserver/docs/blob/master/bangweb-frontend-documentation.md)
+- [Practical examples: how to create a new card in bang-server](https://github.com/bangsalvoserver/docs/blob/master/card-creation-examples.md)
+- [Practical example: adding an entire expansion](https://github.com/bangsalvoserver/docs/blob/master/adding-an-expansion.md)
 
 ## Community
 

@@ -46,7 +46,7 @@ namespace banggame {
 
         origin->m_game->add_listener<event_type::on_play_card>(origin_card, [=](player_ptr e_origin, card_ptr e_origin_card, const effect_context &ctx) {
             if (origin == e_origin) {
-                if (rn::contains(ctx.get_all<contexts::modifier_card>(), origin_card)) {
+                if (ctx.contains<contexts::modifier_card>(origin_card)) {
                     *last_played = nullptr;
                 } else if (card_ptr target_card = get_repeat_playing_card(e_origin_card, ctx);
                     target_card->pocket == pocket_type::player_hand || target_card->pocket == pocket_type::shop_selection

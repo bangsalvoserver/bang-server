@@ -31,10 +31,7 @@ namespace banggame {
         } else if (targets.size() != ncards) {
             return "ERROR_INVALID_TARGETS";
         }
-        for (card_ptr c : targets) {
-            MAYBE_RETURN(target_card.get_error(origin_card, origin, effect, ctx, c));
-        }
-        return {};
+        return get_error_base(origin_card, origin, effect, ctx, targets);
     }
 
 }

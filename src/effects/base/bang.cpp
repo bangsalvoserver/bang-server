@@ -47,7 +47,7 @@ namespace banggame {
     }
 
     int effect_bangcard::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
-        int damage = 1 + rn::distance(ctx.get_all<contexts::increase_bang_damage>());
+        int damage = 1 + ctx.count<contexts::increase_bang_damage>();
         if (damage > 1 && count_missed_cards(target, false) != 0) {
             // target has missed cards on the table, don't play aim
             return -20;
@@ -72,7 +72,7 @@ namespace banggame {
         flags.add(effect_flag::is_bang);
         
         auto req = std::make_shared<request_bang>(origin_card, origin, target, flags);
-        req->bang_damage += rn::distance(ctx.get_all<contexts::increase_bang_damage>());
+        req->bang_damage += ctx.count<contexts::increase_bang_damage>();
         req->origin->m_game->call_event(event_type::apply_bang_modifier{ req->origin, req });
         req->origin->m_game->queue_request(std::move(req));
     }

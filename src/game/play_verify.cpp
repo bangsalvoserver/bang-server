@@ -15,43 +15,6 @@
 
 namespace banggame {
 
-    game_string verify_context(player_ptr origin, card_ptr origin_card, const effect_context &ctx) {
-        player_set players;
-        for (player_ptr p : ctx.get_all<contexts::selected_player>()) {
-            if (players.contains(p)) {
-                return {"ERROR_DUPLICATE_PLAYER", p};
-            }
-            players.add(p);
-        }
-
-        auto selected_cards = rv::concat(
-            rv::single(origin_card) | rv::filter([repeat_card = ctx.get<contexts::repeat_card>()](card_ptr c) {
-                return c != repeat_card;
-            }),
-            ctx.get_all<contexts::modifier_card>(),
-            ctx.get_all<contexts::selected_card>()
-        );
-
-        card_set cards;
-        for (card_ptr c : selected_cards) {
-            if (cards.contains(c)) {
-                return {"ERROR_DUPLICATED_CARD", c};
-            }
-            cards.add(c);
-        }
-
-        if (auto cubes = ctx.get_all<contexts::selected_cube>()) {
-            std::unordered_map<card_ptr, int> cubes_by_card;
-            for (card_ptr c : cubes) {
-                if (++cubes_by_card[c] > c->num_cubes()) {
-                    return {"ERROR_NOT_ENOUGH_CUBES_ON", c};
-                }
-            }
-        }
-
-        return {};
-    }
-
     static game_string check_pocket(player_ptr origin, card_ptr origin_card) {
         switch (origin_card->pocket) {
         case pocket_type::player_hand:
@@ -91,13 +54,13 @@ namespace banggame {
         }
 
         for (const auto &[target, effect] : rv::zip(targets, effects)) {
-            effect.add_context(origin_card, origin, target, ctx);
-            
             if (!effect.can_play(origin_card, origin, ctx)) {
                 return {"ERROR_CANT_PLAY_CARD", origin_card};
             }
-
+            
             MAYBE_RETURN(effect.get_error(origin_card, origin, target, ctx));
+
+            effect.add_context(origin_card, origin, target, ctx);
         }
 
         return {};
@@ -137,10 +100,11 @@ namespace banggame {
             if (mod_card->is_equip_card()) {
                 return "ERROR_MODIFIER_IS_EQUIP";
             } else if (const modifier_holder &modifier = mod_card->get_modifier(mod_type)) {
+                MAYBE_RETURN(get_play_card_error(origin, mod_card, ctx));
+
                 modifier.add_context(mod_card, origin, ctx);
                 
                 MAYBE_RETURN(verify_target_list(origin, mod_card, mod_type, targets, ctx));
-                MAYBE_RETURN(get_play_card_error(origin, mod_card, ctx));
             } else {
                 return "ERROR_CARD_IS_NOT_MODIFIER";
             }
@@ -197,6 +161,11 @@ namespace banggame {
         if (!origin->alive() && origin_card->deck != card_deck_type::none) {
             return "ERROR_INVALID_ACTION";
         }
+        if (ctx.get<contexts::repeat_card>() != origin_card && (
+            ctx.contains<contexts::modifier_card>(origin_card) || ctx.contains<contexts::selected_card>(origin_card)
+        )) {
+            return {"ERROR_DUPLICATED_CARD", origin_card};
+        }
         if (card_ptr disabler = origin->m_game->get_disabler(origin_card)) {
             return {"ERROR_CARD_DISABLED_BY", origin_card, disabler};
         }
@@ -209,40 +178,30 @@ namespace banggame {
 
     static game_string verify_card_targets(player_ptr origin, card_ptr origin_card, effect_list_type type, const target_list &targets, const target_selection_list &modifiers, effect_context &ctx) {
         MAYBE_RETURN(verify_modifiers(origin, origin_card, type, modifiers, ctx));
+        MAYBE_RETURN(get_play_card_error(origin, origin_card, ctx));
 
         if (type == effect_list_type::equip_effects) {
-            MAYBE_RETURN(verify_equip_target(origin, origin_card, targets, ctx));
+            return verify_equip_target(origin, origin_card, targets, ctx);
         } else {
-            MAYBE_RETURN(verify_target_list(origin, origin_card, type, targets, ctx));
+            return verify_target_list(origin, origin_card, type, targets, ctx);
         }
-
-        MAYBE_RETURN(verify_context(origin, origin_card, ctx));
-
-        return get_play_card_error(origin, origin_card, ctx);
     }
 
     static prompt_string get_prompt_message(player_ptr origin, card_ptr origin_card, effect_list_type type, const target_list &targets, const target_selection_list &modifiers, const effect_context &ctx) {
-        return prompts::select_prompt([&] -> prompts::generator {
-            for (const target_selection &selection : modifiers) {
-                for (const auto &[target, effect] : rv::zip(selection.targets, selection.card->get_effect_list(selection.effect_list))) {
-                    co_yield effect.on_prompt(selection.card, origin, target, ctx);
-                }
-            }
+        return prompts::select_prompt(rv::concat(
+            modifiers | rv::for_each([&](const target_selection &selection) {
+                return rv::zip_transform([&](const play_card_target &target, const effect_holder &effect) {
+                    return effect.on_prompt(selection.card, origin, target, ctx);
+                }, selection.targets, selection.card->get_effect_list(selection.effect_list));
+            }),
 
-            if (type == effect_list_type::equip_effects) {
-                for (const auto &[target, effect] : rv::zip(targets, origin_card->equip_effects)) {
-                    co_yield effect.on_prompt(origin_card, origin, target, ctx);
-                }
+            rv::zip_transform([&](const play_card_target &target, const effect_holder &effect) {
+                return effect.on_prompt(origin_card, origin, target, ctx);;
+            }, targets, origin_card->get_effect_list(type)),
 
-                if (!ctx.contains<contexts::equip_target>()) {
-                    co_yield effect_equip_on{}.on_prompt(origin_card, origin, origin, ctx);
-                }
-            } else {
-                for (const auto &[target, effect] : rv::zip(targets, origin_card->get_effect_list(type))) {
-                    co_yield effect.on_prompt(origin_card, origin, target, ctx);
-                }
-            }
-        }());
+            rv::single(type == effect_list_type::equip_effects && !ctx.contains<contexts::equip_target>()
+                ? effect_equip_on{}.on_prompt(origin_card, origin, origin, ctx) : prompt_string{})
+        ));
     }
 
     static void log_played_card(card_ptr origin_card, player_ptr origin, effect_list_type type, const effect_context &ctx) {
@@ -294,7 +253,7 @@ namespace banggame {
     static void apply_target_list(player_ptr origin, card_ptr origin_card, effect_list_type type, const target_list &targets, const effect_context &ctx) {
         log_played_card(origin_card, origin, type, ctx);
 
-        if (!rn::contains(ctx.get_all<contexts::auto_discarded>(), origin_card)) {
+        if (!ctx.contains<contexts::auto_discarded>(origin_card)) {
             if (origin_card->pocket == pocket_type::player_hand) {
                 origin->discard_used_card(origin_card);
             } else {

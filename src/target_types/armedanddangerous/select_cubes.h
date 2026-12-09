@@ -12,6 +12,8 @@ namespace banggame {
 
     scored_cube_list get_all_cubes(player_ptr origin, const effect_context &ctx);
 
+    game_string verify_selected_cubes(card_ptr origin_card, player_ptr origin, const card_list &cubes, const effect_context &ctx);
+
     struct targeting_select_cubes_args {
         int ncubes;
     };

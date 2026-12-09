@@ -44,7 +44,6 @@ namespace banggame {
         auto req = origin->m_game->top_request<request_ranch>();
         req->pop_request();
         
-        int ncards = static_cast<int>(rn::distance(ctx.get_all<contexts::selected_card>()));
-        origin->draw_card(ncards, origin_card);
+        origin->draw_card(ctx.count<contexts::selected_card>(), origin_card);
     }
 }

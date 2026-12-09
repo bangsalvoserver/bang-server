@@ -19,7 +19,7 @@ namespace banggame {
 
         if (stealing) {
             if (target == origin->get_character()) {
-                return "ERROR_TARGET_PLAYING_CARD";
+                return {"ERROR_TARGET_PLAYING_CARD", origin_card, target};
             }
             if (target->num_cubes() == 0) {
                 return {"ERROR_NOT_ENOUGH_CUBES_ON", target};

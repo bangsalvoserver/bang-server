@@ -18,22 +18,20 @@
 #include "net/lobby.h"
 #include "net/manager.h"
 
-#include <array>
-#include <unordered_set>
-
 namespace banggame {
 
     static game_updates::preload_assets make_preload_assets_update(game_ptr table) {
-        return {
-            .sounds = bang_cards.expansions
-                | rv::values
-                | rv::filter([&](const expansion_data &data) {
-                    return !data.expansion || table->m_options.expansions.contains(data.expansion);
-                })
-                | rv::for_each(&expansion_data::sounds)
-                | rn::to<std::unordered_set>()
-                | rn::to<std::vector>()
-        };
+        game_updates::preload_assets result;
+
+        for (const auto &[name, data] : bang_cards.expansions) {
+            if (!data.expansion || table->m_options.expansions.contains(data.expansion)) {
+                for (sound_id sound : data.sounds) {
+                    result.sounds.add(sound);
+                }
+            }
+        }
+
+        return result;
     }
 
     static std::optional<game_updates::timer_status> get_request_timer_status(const request_base &req) {

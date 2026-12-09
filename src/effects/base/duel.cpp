@@ -13,6 +13,26 @@
 
 namespace banggame {
 
+    static int bang_count_difference(card_ptr origin_card, player_ptr origin, player_ptr target) {
+        int origin_bangs = rn::count_if(origin->m_hand, [&](card_ptr c) { return c != origin_card && c->is_bang_card(origin); });
+
+        int target_bangs;
+        
+        if (target->m_game->check_flags(game_flag::hands_shown)) {
+            target_bangs = rn::count_if(target->m_hand, [&](card_ptr c) { return c->is_bang_card(target); });
+        } else {
+            int n = 3; // estimate 1/n cards are bang
+            if (target->check_player_flags(player_flag::treat_any_as_bang)) {
+                n = 1;
+            } else if (target->check_player_flags(player_flag::treat_missed_as_bang)) {
+                n = 2;
+            }
+            target_bangs = (target->m_hand.size() + n - 1) / n;
+        }
+
+        return origin_bangs - target_bangs;
+    }
+
     struct request_duel_base : request_auto_resolvable, interface_picking, respondable_with_bang {
         request_duel_base(card_ptr origin_card, player_ptr origin, player_ptr target, player_ptr respond_to, effect_flags flags = {})
             : request_auto_resolvable(origin_card, origin, target, flags)
@@ -40,9 +60,14 @@ namespace banggame {
         int evaluate_resolve() const override {
             if (origin == target || target->is_ghost() || target->m_hp <= 2) {
                 return -5;
-            } else {
-                return 0;
             }
+
+            int diff = bang_count_difference(origin_card, target, respond_to);
+            int margin = target->m_game->check_flags(game_flag::hands_shown) ? 0 : -1;
+
+            if (diff > 0) return -5;
+            if (diff < margin) return 5;
+            return 0;
         }
 
         bool can_pick(card_ptr target_card) const override {
@@ -87,27 +112,9 @@ namespace banggame {
         return {};
     }
 
-    static int estimate_target_bangs(player_ptr target) {
-        if (target->m_game->check_flags(game_flag::hands_shown)) {
-            return rn::count_if(target->m_hand, [&](card_ptr c) { return c->is_bang_card(target); });
-        }
-        int n = 3; // estimate 1/n cards are bang
-        if (target->check_player_flags(player_flag::treat_any_as_bang)) {
-            n = 1;
-        } else if (target->check_player_flags(player_flag::treat_missed_as_bang)) {
-            n = 2;
-        }
-        return (target->m_hand.size() + n - 1) / n;
-    }
-
     int effect_duel::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
-        if (!origin->is_ghost()) {
-            int origin_bangs = rn::count_if(origin->m_hand, [&](card_ptr c) { return c != origin_card && c->is_bang_card(origin); });
-            int target_bangs = estimate_target_bangs(target);
-
-            if (origin_bangs < target_bangs) {
-                return -20;
-            }
+        if (!origin->is_ghost() && bang_count_difference(origin_card, origin, target) < 0) {
+            return -20;
         }
         return bot_suggestion::evaluate_attack(origin, target);
     }

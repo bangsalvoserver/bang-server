@@ -105,9 +105,17 @@ namespace banggame {
             return m_entries.size();
         }
 
-        template<typename T>
-        bool contains() const {
-            return rn::contains(m_entries, typeid(T), &context_entry::type);
+        template<typename T, typename ... Ts>
+        bool contains(Ts && ... args) const {
+            if constexpr (sizeof...(Ts) == 0) {
+                return rn::contains(m_entries, typeid(T), &context_entry::type);
+            } else {
+                T value{ std::forward<Ts>(args) ... };
+                return rn::any_of(m_entries, [&unwrapped = unwrap_value(value)](const context_entry &entry) {
+                    return entry.type() == typeid(T)
+                        && entry.get<T>() == unwrapped;
+                });
+            }
         }
 
         template<typename T> requires std::is_trivially_copyable_v<T>
@@ -124,6 +132,21 @@ namespace banggame {
             return m_entries
                 | rv::filter([](const context_entry &entry) { return entry.type() == typeid(T); })
                 | rv::transform([](const context_entry &entry) -> decltype(auto) { return entry.get<T>(); });
+        }
+
+        template<typename T, typename ... Ts>
+        size_t count(Ts && ... args) const {
+            if constexpr (sizeof...(Ts) == 0) {
+                return rn::count_if(m_entries, [](const context_entry &entry) {
+                    return entry.type() == typeid(T);
+                });
+            } else {
+                T value{ std::forward<Ts>(args) ... };
+                return rn::count_if(m_entries, [&unwrapped = unwrap_value(value)](const context_entry &entry) {
+                    return entry.type() == typeid(T)
+                        && entry.get<T>() == unwrapped;
+                });
+            }
         }
         
         void serialize(json::string_writer &writer) const {

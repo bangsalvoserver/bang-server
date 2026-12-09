@@ -16,7 +16,10 @@ namespace banggame {
         if (origin == second_target) {
             return "ERROR_TARGET_SELF";
         }
-        if (first_target == second_target || origin->m_game->calc_distance(first_target, second_target) > max_distance) {
+        if (first_target == second_target || ctx.contains<contexts::selected_player>(second_target)) {
+            return {"ERROR_DUPLICATED_PLAYER", second_target};
+        }
+        if (origin->m_game->calc_distance(first_target, second_target) > max_distance) {
             return "ERROR_TARGETS_NOT_ADJACENT";
         }
         return {};
@@ -25,6 +28,7 @@ namespace banggame {
     std::generator<player_list> targeting_adjacent_players::possible_targets(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
         for (player_ptr first_target : origin->m_game->range_all_players(origin)) {
             if (!check_player_filter(origin_card, origin, target_player.player_filter, first_target, ctx)
+                && !ctx.contains<contexts::selected_player>(first_target)
                 && !effect.get_error(origin_card, origin, first_target, ctx)
             ) {
                 bool found = false;
@@ -63,6 +67,9 @@ namespace banggame {
             return "ERROR_INVALID_TARGETS";
         }
         player_ptr first_target = targets[0];
+        if (ctx.contains<contexts::selected_player>(first_target)) {
+            return {"ERROR_DUPLICATED_PLAYER", first_target};
+        }
         MAYBE_RETURN(check_player_filter(origin_card, origin, target_player.player_filter, first_target, ctx));
         if (targets.size() == 2) {
             player_ptr second_target = targets[1];

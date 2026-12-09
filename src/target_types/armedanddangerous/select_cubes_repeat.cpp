@@ -35,11 +35,7 @@ namespace banggame {
         if (target_cards.size() % ncubes != 0 || (max_repeats != 0 && target_cards.size() > ncubes * max_repeats)) {
             return "ERROR_INVALID_TARGETS";
         }
-        for (card_ptr c : target_cards) {
-            if (c->owner != origin) {
-                return {"ERROR_TARGET_NOT_SELF", origin_card};
-            }
-        }
+        MAYBE_RETURN(verify_selected_cubes(origin_card, origin, target_cards, ctx));
         return effect.get_error(origin_card, origin, target_cards.size() / ncubes, ctx);
     }
     
