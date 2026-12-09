@@ -96,7 +96,7 @@ namespace banggame {
     }
 
     game_string check_card_filter(const_card_ptr origin_card, const_player_ptr origin, card_filter_bitset filter, card_ptr target, const effect_context &ctx) {
-        if (target == origin_card) {
+        if (target == origin_card || ctx.contains<contexts::modifier_card>(target)) {
             return {"ERROR_TARGET_PLAYING_CARD", origin_card, target};
         }
 

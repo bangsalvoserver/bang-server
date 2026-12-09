@@ -81,7 +81,7 @@ namespace banggame {
         };
 
         struct preload_assets {
-            std::vector<sound_id> sounds;
+            enums::bitset<sound_id> sounds;
         };
 
         struct game_error {

@@ -11,8 +11,7 @@ namespace banggame {
     scored_cube_list get_all_cubes(player_ptr origin, const effect_context &ctx) {
         scored_cube_list result;
         for (card_ptr slot : cube_slots(origin)) {
-            int count = slot->num_cubes();
-            count -= rn::count(ctx.get_all<contexts::selected_cube>(), slot);
+            int count = slot->num_cubes() - ctx.count<contexts::selected_cube>(slot);
 
             int score = 0;
             if (slot->pocket == pocket_type::player_character) {
@@ -26,6 +25,38 @@ namespace banggame {
             }
         }
         return result;
+    }
+
+    using cube_count_pair = std::pair<card_ptr, int>;
+    using cube_count_list = std::vector<cube_count_pair>;
+
+    static cube_count_list get_card_cube_count(const card_list &cubes) {
+        cube_count_list result;
+
+        for (card_ptr cube : cubes) {
+            auto it = rn::find(result, cube, &cube_count_pair::first);
+            if (it == result.end()) {
+                result.emplace_back(cube, 1);
+            } else {
+                ++it->second;
+            }
+        }
+
+        return result;
+    }
+
+    game_string verify_selected_cubes(card_ptr origin_card, player_ptr origin, const card_list &cubes, const effect_context &ctx) {
+        for (card_ptr cube : cubes) {
+            if (cube->owner != origin) {
+                return {"ERROR_TARGET_NOT_SELF", origin_card};
+            }
+        }
+        for (const auto &[cube, ncubes] : get_card_cube_count(cubes)) {
+            if (ncubes + ctx.count<contexts::selected_cube>(cube) > cube->num_cubes()) {
+                return {"ERROR_NOT_ENOUGH_CUBES_ON", cube};
+            }
+        }
+        return {};
     }
 
     bool targeting_select_cubes::is_possible(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
@@ -45,12 +76,7 @@ namespace banggame {
         if (target_cards.size() != ncubes) {
             return "ERROR_INVALID_TARGETS";
         }
-        for (card_ptr c : target_cards) {
-            if (c->owner != origin) {
-                return {"ERROR_TARGET_NOT_SELF", origin_card};
-            }
-        }
-        return {};
+        return verify_selected_cubes(origin_card, origin, target_cards, ctx);
     }
 
     prompt_string targeting_select_cubes::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &target_cards) const {
@@ -64,19 +90,7 @@ namespace banggame {
     }
 
     void targeting_select_cubes::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const card_list &target_cards) const {
-        using cube_count_pair = std::pair<card_ptr, int>;
-        std::vector<cube_count_pair> card_cube_count;
-
-        for (card_ptr cube : target_cards) {
-            auto it = rn::find(card_cube_count, cube, &cube_count_pair::first);
-            if (it == card_cube_count.end()) {
-                card_cube_count.emplace_back(cube, 1);
-            } else {
-                ++it->second;
-            }
-        }
-
-        for (const auto &[cube, ncubes] : card_cube_count) {
+        for (const auto &[cube, ncubes] : get_card_cube_count(target_cards)) {
             cube->move_cubes(nullptr, ncubes);
         }
     }

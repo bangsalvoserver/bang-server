@@ -31,10 +31,6 @@ namespace banggame {
                 return found;
             }
 
-            if (verify_context(origin, origin_card, ctx)) {
-                return false;
-            }
-
             return true;
         }
         

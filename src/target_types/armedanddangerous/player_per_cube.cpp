@@ -34,15 +34,17 @@ namespace banggame {
     }
 
     game_string targeting_player_per_cube::get_error(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) const {
-        for (card_ptr c : target.cubes) {
-            if (c->owner != origin) {
-                return {"ERROR_TARGET_NOT_SELF", origin_card};
-            }
-        }
         if (target.cubes.size() + extra_players != target.players.size()) {
             return "ERROR_INVALID_TARGETS";
         }
+        MAYBE_RETURN(verify_selected_cubes(origin_card, origin, target.cubes, ctx));
+        
+        player_set players;
         for (player_ptr target : target.players) {
+            if (players.contains(target)) {
+                return {"ERROR_DUPLICATED_PLAYER", target};
+            }
+            players.add(target);
             MAYBE_RETURN(target_player.get_error(origin_card, origin, effect, ctx, target));
         }
         return {};
