@@ -4,10 +4,10 @@
 
 namespace banggame {
 
-    bool possible_to_play::check_recurse(card_ptr origin_card, effect_list_type type, size_t skip_targets) {
+    bool possible_to_play::check_recurse(card_ptr origin_card, effect_list_type type, size_t index) {
         const effect_list &effects = origin_card->get_effect_list(type);
         
-        if (targets.size() - skip_targets == effects.size()) {
+        if (index == effects.size()) {
             if (type == effect_list_type::equip_effects) {
                 if (!ctx.contains<contexts::equip_target>() && effect_equip_on{}.get_error(origin_card, origin, origin, ctx)) {
                     return false;
@@ -34,16 +34,14 @@ namespace banggame {
             return true;
         }
         
-        const effect_holder &effect = effects[targets.size() - skip_targets];
+        const effect_holder &effect = effects[index];
 
         for (play_card_target target : effect.possible_targets(origin_card, origin, ctx)) {
             size_t old_size = ctx.size();
             effect.add_context(origin_card, origin, target, ctx);
-            targets.emplace_back(std::move(target));
 
-            bool found = check_recurse(origin_card, type, skip_targets);
+            bool found = check_recurse(origin_card, type, index + 1);
             
-            targets.pop_back();
             ctx.resize(old_size);
             
             if (found) return true;
@@ -84,7 +82,7 @@ namespace banggame {
             }
         }
 
-        return check_recurse(origin_card, type, targets.size());
+        return check_recurse(origin_card, type, 0);
     }
 
     void possible_to_play::collect_recurse(card_ptr origin_card, effect_list_type type, playable_cards_list &result) {

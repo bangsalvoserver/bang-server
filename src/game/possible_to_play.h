@@ -15,14 +15,13 @@ namespace banggame {
         player_ptr origin;
         effect_context ctx;
         modifier_list modifiers;
-        target_list targets;
     
     public:
         possible_to_play(player_ptr origin, const effect_context &ctx = {})
             : origin{origin}, ctx{ctx} {}
     
     private:
-        bool check_recurse(card_ptr origin_card, effect_list_type type, size_t skip_targets);
+        bool check_recurse(card_ptr origin_card, effect_list_type type, size_t index);
         bool check_impl(card_ptr origin_card, effect_list_type &type);
 
         void collect_recurse(card_ptr origin_card, effect_list_type type, playable_cards_list &result);
