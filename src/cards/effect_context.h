@@ -1,14 +1,19 @@
 #ifndef __EFFECT_CONTEXT_H__
 #define __EFFECT_CONTEXT_H__
 
-#include <any>
 #include <vector>
-#include <typeinfo>
-#include <functional>
 
 #include "card_serial.h"
 
 namespace banggame {
+
+    template<typename T>
+    concept small_value =
+        std::is_trivially_copyable_v<T>
+        && std::is_trivially_copy_constructible_v<T>
+        && std::is_trivially_destructible_v<T>
+        && sizeof(T) <= sizeof(void *)
+        && alignof(T) <= alignof(void *);
 
     template<typename T>
     concept aggregate_with_one_member = requires {
@@ -29,58 +34,76 @@ namespace banggame {
     template<typename T>
     using unwrapped_t = std::remove_cvref_t<decltype(unwrap_value(std::declval<T>()))>;
 
+    class context_entry;
+
+    struct context_entry_vtable {
+        std::string_view name;
+        void (*serialize)(const context_entry &self, json::string_writer &writer);
+    };
+
+    template<typename T>
+    void serialize_context_entry(const context_entry &self, json::string_writer &writer);
+
+    template<typename T>
+    struct context_entry_vtables {
+        static constexpr context_entry_vtable value{
+            .name = reflect::type_name<T>(),
+            .serialize = []{
+                if constexpr (requires { typename T::serialize_context; }) {
+                    return serialize_context_entry<T>;
+                } else {
+                    return nullptr;
+                }
+            }()
+        };
+    };
+
     class context_entry {
     private:
-        using serialize_fun_t = void (*)(const context_entry &self, json::string_writer &writer);
-
-        std::any value;
-        serialize_fun_t serialize_fun;
-
-        template<typename T>
-        static constexpr serialize_fun_t make_serialize_fun() {
-            if constexpr (requires { typename T::serialize_context; }) {
-                return [](const context_entry &self, json::string_writer &writer) {
-                    auto key = reflect::type_name<T>();
-                    writer.Key(key.data(), key.size());
-                    if constexpr (std::is_empty_v<T>) {
-                        writer.Bool(true);
-                    } else {
-                        json::serialize(self.get<T>(), writer);
-                    }
-                };
-            }
-            return nullptr;
-        }
+        alignas(void *) std::byte m_data[sizeof(void *)]{};
+        const context_entry_vtable *m_vtable;
 
     public:
-        template<typename T> requires (!std::is_same_v<std::remove_cvref_t<T>, context_entry>)
-        context_entry(T &&value)
-            : value{std::forward<T>(value)}
-            , serialize_fun{make_serialize_fun<std::remove_cvref_t<T>>()}
-        {}
+        template<small_value T>
+        context_entry(const T &value)
+            : m_vtable{&context_entry_vtables<T>::value}
+        {
+            std::construct_at(reinterpret_cast<T *>(m_data), value);
+        }
 
-        const std::type_info &type() const {
-            return value.type();
+        const context_entry_vtable *type() const {
+            return m_vtable;
         }
 
         template<typename T>
         unwrapped_t<T> &get() {
-            return unwrap_value(std::any_cast<T &>(value));
+            return unwrap_value(*std::launder(reinterpret_cast<T *>(m_data)));
         }
 
         template<typename T>
         const unwrapped_t<T> &get() const {
-            return unwrap_value(std::any_cast<const T &>(value));
+            return unwrap_value(*std::launder(reinterpret_cast<const T *>(m_data)));
         }
 
         bool serializable() const {
-            return serialize_fun != nullptr;
+            return m_vtable->serialize != nullptr;
         }
 
         void serialize(json::string_writer &writer) const {
-            (*serialize_fun)(*this, writer);
+            (*m_vtable->serialize)(*this, writer);
         }
     };
+
+    template<typename T>
+    inline void serialize_context_entry(const context_entry &self, json::string_writer &writer) {
+        std::string_view name = self.type()->name;
+        writer.Key(name.data(), name.size());
+        if constexpr (std::is_empty_v<T>) {
+            writer.Bool(true);
+        } else {
+            json::serialize(self.get<T>(), writer);
+        }
+    }
 
     class effect_context {
     private:
@@ -104,11 +127,11 @@ namespace banggame {
         template<typename T, typename ... Ts>
         bool contains(Ts && ... args) const {
             if constexpr (sizeof...(Ts) == 0) {
-                return rn::contains(m_entries, typeid(T), &context_entry::type);
+                return rn::contains(m_entries, &context_entry_vtables<T>::value, &context_entry::type);
             } else {
                 T value{ std::forward<Ts>(args) ... };
                 return rn::any_of(m_entries, [&unwrapped = unwrap_value(value)](const context_entry &entry) {
-                    return entry.type() == typeid(T)
+                    return entry.type() == &context_entry_vtables<T>::value
                         && entry.get<T>() == unwrapped;
                 });
             }
@@ -116,7 +139,7 @@ namespace banggame {
 
         template<typename T> requires std::is_trivially_copyable_v<T>
         unwrapped_t<T> get() const {
-            auto it = rn::find_last(m_entries, typeid(T), &context_entry::type).begin();
+            auto it = rn::find_last(m_entries, &context_entry_vtables<T>::value, &context_entry::type).begin();
             if (it != m_entries.end()) {
                 return it->template get<T>();
             }
@@ -126,7 +149,7 @@ namespace banggame {
         template<typename T>
         auto get_all() const {
             return m_entries
-                | rv::filter([](const context_entry &entry) { return entry.type() == typeid(T); })
+                | rv::filter([](const context_entry &entry) { return entry.type() == &context_entry_vtables<T>::value; })
                 | rv::transform([](const context_entry &entry) -> decltype(auto) { return entry.get<T>(); });
         }
 
@@ -134,12 +157,12 @@ namespace banggame {
         size_t count(Ts && ... args) const {
             if constexpr (sizeof...(Ts) == 0) {
                 return rn::count_if(m_entries, [](const context_entry &entry) {
-                    return entry.type() == typeid(T);
+                    return entry.type() == &context_entry_vtables<T>::value;
                 });
             } else {
                 T value{ std::forward<Ts>(args) ... };
                 return rn::count_if(m_entries, [&unwrapped = unwrap_value(value)](const context_entry &entry) {
-                    return entry.type() == typeid(T)
+                    return entry.type() == &context_entry_vtables<T>::value
                         && entry.get<T>() == unwrapped;
                 });
             }
