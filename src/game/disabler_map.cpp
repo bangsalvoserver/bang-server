@@ -11,26 +11,24 @@
 
 namespace banggame {
 
-    static auto disableable_characters(player_ptr origin) {
-        // vera custer's copied character are not disableable
-        // if vera custer copies greygory deck -> copied greygory deck and his own secondary characters are all not disableable
-        return origin->m_characters | rv::take_while([](card_ptr c) {
-            return !c->flags.check(card_flag::copied);
-        });
+    static bool is_disableable_character(const_card_ptr target_card) {
+        // "copied" character cards cannot be disabled
+        // because they are not "tied" to the character's effect.
+        return !target_card->flags.check(card_flag::copied);
     }
     
     static auto disableable_cards(const player_list &players) {
         return players | rv::for_each([](player_ptr p) {
-            return rv::concat(p->m_table, disableable_characters(p));
+            return rv::concat(
+                p->m_table,
+                p->m_characters | rv::filter(is_disableable_character)
+            );
         });
     }
 
     static bool is_disableable_card(const_card_ptr target_card) {
-        if (target_card->pocket == pocket_type::player_character) {
-            return rn::contains(disableable_characters(target_card->owner), target_card);
-        } else {
-            return target_card->pocket == pocket_type::player_table;
-        }
+        return target_card->pocket == pocket_type::player_table
+            || (target_card->pocket == pocket_type::player_character && is_disableable_character(target_card));
     }
 
     void disabler_map::add_disabler(event_card_key key, card_disabler_fun &&fun) {

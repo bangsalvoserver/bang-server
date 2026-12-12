@@ -3,6 +3,7 @@
 #include "effects/base/can_play_card.h"
 
 #include "cards/game_events.h"
+#include "cards/game_enums.h"
 
 #include "game/game_table.h"
 
@@ -21,6 +22,12 @@ namespace banggame {
 
     static void add_greygory_deck_characters(card_ptr origin_card, player_ptr origin, bool allow_expansions) {
         card_list characters = random_elements(get_possible_cards(origin_card, origin, allow_expansions), 2, origin->m_game->rng);
+
+        if (origin_card->flags.check(card_flag::copied)) {
+            for (card_ptr c : characters) {
+                c->flags.add(card_flag::copied);
+            }
+        }
 
         origin->m_game->add_cards_to(characters, pocket_type::player_character, origin, card_visibility::shown);
         for (card_ptr c : characters) {

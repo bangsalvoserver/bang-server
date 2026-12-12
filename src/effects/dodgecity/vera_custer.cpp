@@ -21,7 +21,6 @@ namespace banggame {
         card_ptr result = target_card->m_game->call_event(event_type::get_card_copy{ target_card });
         if (!result) {
             result = target_card->m_game->add_card(*target_card);
-            result->flags.add(card_flag::copied);
             target_card->m_game->add_listener<event_type::get_card_copy>(nullptr, [=](card_ptr e_target_card) -> card_ptr {
                 if (e_target_card == target_card) {
                     return result;
@@ -36,6 +35,7 @@ namespace banggame {
         size_t start_index = origin->m_characters.size();
 
         card_ptr target_card = get_card_copy(target->get_character());
+        target_card->flags.add(card_flag::copied);
         origin->m_game->add_cards_to({ target_card }, pocket_type::player_character, origin, card_visibility::shown);
         
         origin->m_game->add_log("LOG_COPY_CHARACTER", origin, target_card);

@@ -124,10 +124,12 @@ namespace banggame {
         new_card->visibility = visibility;
         new_card->pocket = pocket;
         new_card->owner = owner;
+        new_card->flags = flags;
 
         visibility = {};
         pocket = pocket_type::none;
         owner = nullptr;
+        flags.clear();
 
         m_game->add_update(game_updates::exchange_card{ this, new_card, new_card->order, instant ? 0ms : durations.flip_card });
     }
