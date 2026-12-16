@@ -4,10 +4,10 @@
 #include "play_verify.h"
 #include "possible_to_play.h"
 #include "request_timer.h"
+#include "bot_rules.h"
 
 #include "effects/base/equip.h"
 
-#include "net/bot_info.h"
 #include "net/logging.h"
 
 namespace banggame {
@@ -74,7 +74,7 @@ namespace banggame {
     // The priority is the index of the first matching rule; actions matching no rule come last.
     static int get_rule_priority(player_ptr origin, card_node node) {
         int priority = 0;
-        for (const bot_conditional_rules &rules : bot_info.settings.rules) {
+        for (const bot_conditional_rules &rules : bot_settings.rules) {
             if (rules.condition(origin)) {
                 for (const bot_rule &rule : rules.rules) {
                     if (rule(node)) break;
@@ -121,9 +121,9 @@ namespace banggame {
         // Attempts are made in rounds: every candidate is tried once per round, and the ones that fail
         // are regenerated and wait for the next round, so that a failing card does not starve the others.
         // A negative score, a prompt and an error all count as a failed attempt.
-        for (int round = 0; round <= bot_info.settings.max_retries; ++round) {
+        for (int round = 0; round <= bot_settings.max_retries; ++round) {
             // from this round onward harmful and prompting actions are accepted
-            const bool bypass = round >= bot_info.settings.bypass_retries;
+            const bool bypass = round >= bot_settings.bypass_retries;
 
             // building a heap is O(n). pop_heap moves the best candidate to the end of the heap range,
             // so tried candidates stay in the vector, outside of the heap, until the next round

@@ -43,6 +43,25 @@ namespace banggame {
     DEFINE_BOT_CONDITION(sheriff_first_turn, condition_sheriff_first_turn)
     DEFINE_BOT_CONDITION(response, condition_response)
     DEFINE_BOT_CONDITION(in_play, condition_in_play)
+
+    using bot_rule_list = std::span<const bot_rule>;
+
+    // A player-state condition selects which ordered rule list applies.
+    struct bot_conditional_rules {
+        bot_condition condition;
+        bot_rule_list rules;
+    };
+
+    using bot_conditional_rule_list = std::span<const bot_conditional_rules>;
+
+    struct bot_settings_t {
+        int max_retries;
+        int bypass_retries;
+        // Checked in order; bot AI uses the rules from the first matching condition.
+        bot_conditional_rule_list rules;
+    };
+
+    extern const bot_settings_t bot_settings;
 }
 
 #endif
