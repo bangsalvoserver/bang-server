@@ -40,7 +40,7 @@ target_link_libraries(bangserver PRIVATE bang_cards_obj)
 set(bot_info_cpp "${CMAKE_CURRENT_BINARY_DIR}/bot_info.cpp")
 add_custom_command(
     OUTPUT "${bot_info_cpp}"
-    COMMAND ${Python3_EXECUTABLE} parse_bots.py
+    COMMAND ${Python3_EXECUTABLE} parse_bot_info.py
         bot_info.yml
         "${bot_info_cpp}"
     VERBATIM
@@ -58,7 +58,7 @@ add_custom_command(
         bot_propics/bot_icon_10.png
         bot_propics/bot_icon_11.png
         bot_propics/bot_icon_12.png
-        parse_bots.py
+        parse_bot_info.py
         cpp_generator.py
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
@@ -67,3 +67,22 @@ target_include_directories(bot_info_obj PRIVATE ..)
 target_link_libraries(bot_info_obj PRIVATE banglibs)
 
 target_link_libraries(bangserver PRIVATE bot_info_obj)
+
+set(bot_settings_cpp "${CMAKE_CURRENT_BINARY_DIR}/bot_settings.cpp")
+add_custom_command(
+    OUTPUT "${bot_settings_cpp}"
+    COMMAND ${Python3_EXECUTABLE} parse_bot_settings.py
+        bot_settings.yml
+        "${bot_settings_cpp}"
+    VERBATIM
+    DEPENDS
+        bot_settings.yml
+        parse_bot_settings.py
+        cpp_generator.py
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+)
+add_library(bot_settings_obj OBJECT "${bot_settings_cpp}")
+target_include_directories(bot_settings_obj PRIVATE ..)
+target_link_libraries(bot_settings_obj PRIVATE banglibs)
+
+target_link_libraries(bangserver PRIVATE bot_settings_obj)
