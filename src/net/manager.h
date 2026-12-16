@@ -3,7 +3,8 @@
 
 #include "lobby.h"
 #include "wsserver.h"
-#include "logging.h"
+
+#include "common/logging.h"
 
 #include <random>
 
@@ -50,8 +51,6 @@ private:
     void handle_message(client_messages::game_rejoin &&msg, session_ptr session);
     void handle_message(client_messages::game_replace_bot &&msg, session_ptr session);
     void handle_message(client_messages::game_action &&msg, session_ptr session);
-    
-    void register_chat_commands(game_lobby &lobby);
 
 private:
     std::default_random_engine session_rng;

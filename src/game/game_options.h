@@ -42,14 +42,4 @@ namespace banggame {
 
 }
 
-namespace json {
-
-    template<typename Context>
-    struct deserializer<banggame::game_options, Context> {
-        static banggame::game_options read(const json &value, const Context &ctx) {
-            return banggame::game_options::deserialize_json(value);
-        }
-    };
-}
-
 #endif

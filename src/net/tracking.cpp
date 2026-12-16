@@ -2,7 +2,8 @@
 
 #include "utils/sqlite3_wrapper.h"
 #include "utils/parse_string.h"
-#include "logging.h"
+
+#include "common/logging.h"
 
 namespace tracking {
 

@@ -2,6 +2,7 @@
 #include "bot_info.h"
 #include "manager.h"
 #include "messages.h"
+#include "game_stats_db.h"
 
 #include "utils/range_utils.h"
 #include "utils/random_element.h"
@@ -40,6 +41,22 @@ namespace banggame {
             .username = std::format("BOT {}", username),
             .propic = propic
         };
+    }
+
+    void game_lobby::update_current_handle() {
+        auto handle = game_loader::get_game_module_handle();
+        if (handle != current_handle) {
+            json::json_document doc;
+            std::string str = options->serialize();
+            doc.Parse(str.data(), str.size());
+
+            options = handle->api().deserialize_options(doc);
+            current_handle = std::move(handle);
+        }
+    }
+
+    const game_user &game_lobby::find_user(int user_id) const {
+        return users[user_id - 1];
     }
 
     game_user &game_lobby::find_user(int user_id) {
@@ -197,4 +214,72 @@ namespace banggame {
     void game_lobby::send_chat_message(int user_id, server_messages::lobby_chat message) {
         m_mgr->send_message(find_user(user_id).session->client, std::move(message));
     }
+
+    std::string game_lobby::get_username(int user_id) const {
+        if (user_id < 0) {
+            if (auto bot_it = rn::find(bots, user_id, &lobby_bot::user_id); bot_it != bots.end()) {
+                return bot_it->make_user_update().username;
+            } else {
+                return {};
+            }
+        } else {
+            return find_user(user_id).session->username;
+        }
+    }
+
+    void game_lobby::check_result(const game_result &result) {
+        if (!result) {
+            const game_failure &failure = result.error();
+            switch (failure.type) {
+            case game_failure::kind::invalid_message:
+                throw json::deserialize_error(failure.message);
+            case game_failure::kind::lobby_error:
+                throw lobby_error(failure.message);
+            default:
+                add_chat_message({ 0,
+                    failure.type == game_failure::kind::game_error ? "GAME_ERROR" : "UNKNOWN_ERROR",
+                    { chat_format_arg::string{ failure.message }}, lobby_chat_flag::translated
+                });
+                if (state == lobby_state::playing) {
+                    state = lobby_state::finished;
+                    m_mgr->broadcast_lobby_update(*this);
+                }
+            }
+        }
+    }
+
+    void game_lobby::add_game_command(std::string_view name, std::string_view description, bool cheat, game_command_function function) {
+        command_permission_bitset permissions{ command_permissions::lobby_in_game, command_permissions::game_command };
+        if (cheat) permissions.add(command_permissions::game_cheat);
+
+        m_commands.push_back({ name, description, permissions,
+            [function, this](int user_id, string_span args) {
+                check_result(function(m_game.get(), user_id, args));
+            }
+        });
+    }
+
+    void game_lobby::send_translated_chat(int user_id, std::string_view message, string_span args) {
+        send_chat_message(user_id, {
+            0, std::string(message),
+            args
+                | rv::transform([](const std::string &arg) { return chat_format_arg::string{ arg }; })
+                | rn::to<server_messages::chat_format_args>(),
+            lobby_chat_flag::translated
+        });
+    }
+
+    void game_lobby::send_game_update(int user_id, std::string update) {
+        m_mgr->send_message(find_user(user_id).session->client, server_messages::game_update{ std::move(update) });
+    }
+
+    void game_lobby::finish_game() {
+        state = lobby_state::finished;
+        m_mgr->broadcast_lobby_update(*this);
+    }
+
+    void game_lobby::save_game_report(const game_report &report) const {
+        game_stats::save_game(report);
+    }
+
 }

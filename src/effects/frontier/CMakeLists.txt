@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     alexander_noon.cpp
     ballad.cpp
     caleb_brew.cpp

@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     become_legend.cpp
     black_jack.cpp
     bottleneck.cpp

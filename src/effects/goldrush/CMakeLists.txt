@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     discard_black.cpp
     discount.cpp
     don_bell.cpp

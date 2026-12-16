@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     add_cube.cpp
     al_preacher.cpp
     bandolier.cpp

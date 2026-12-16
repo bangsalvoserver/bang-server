@@ -18,6 +18,8 @@
 #include "effects/base/heal.h"
 #include "effects/base/draw_check.h"
 
+#include "common/game_interface.h"
+
 #include <chrono>
 
 namespace banggame {
@@ -97,17 +99,20 @@ namespace banggame {
         });
     }
 
-    game_report game_tracking::get_game_report(const_game_ptr game) const {
+    game_report game_tracking::get_game_report(const_game_ptr game, const lobby_interface &lobby) const {
         game_report report;
+        report.game_id = lobby.get_game_id();
+        report.lobby_name = lobby.get_lobby_name();
         report.started_at = m_started_at;
         report.ended_at = unix_now();
         report.num_rounds = m_rounds;
         report.num_players = static_cast<int>(game->m_players.size());
-        report.options = game->m_options;
+        report.options = json::to_string(game->m_options);
 
         for (player_ptr p : game->m_players) {
-            player_game_report &entry = report.players.emplace_back();
+            player_game_report entry;
             entry.user_id = p->user_id;
+            entry.username = lobby.get_username(p->user_id);
             entry.is_bot = p->is_bot();
             entry.role = p->get_base_role();
             entry.survived = p->in_game() && p->alive();
@@ -124,6 +129,7 @@ namespace banggame {
             if (auto it = m_died_on_round.find(p); it != m_died_on_round.end()) {
                 entry.died_on_round = it->second;
             }
+            report.players.push_back(json::to_string(entry));
         }
 
         return report;

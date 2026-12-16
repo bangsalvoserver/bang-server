@@ -5,7 +5,7 @@
 #include "cards/card_effect.h"
 #include "cards/game_enums.h"
 
-#include "net/logging.h"
+#include "common/logging.h"
 
 #include "utils/type_name.h"
 

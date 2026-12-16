@@ -1,11 +1,15 @@
 #ifndef __LOBBY_H__
 #define __LOBBY_H__
 
-#include "options.h"
 #include "messages.h"
 #include "image_registry.h"
 
-#include "game/game.h"
+#include "common/game_interface.h"
+#include "common/options.h"
+
+#include "utils/misc.h"
+
+#include <map>
 
 namespace banggame {
 
@@ -20,6 +24,50 @@ struct lobby_error : std::runtime_error {
 
 struct critical_error : std::runtime_error {
     using std::runtime_error::runtime_error;
+};
+
+using chat_command_function = std::move_only_function<void(int user_id, string_span args) const>;
+
+enum class command_permissions {
+    lobby_owner,
+    lobby_waiting,
+    lobby_playing,
+    lobby_finished,
+    lobby_in_game,
+    game_command,
+    game_cheat,
+};
+
+using command_permission_bitset = enums::bitset<command_permissions>;
+
+class chat_command {
+private:
+    std::string m_name;
+    std::string m_description;
+    command_permission_bitset m_permissions;
+    chat_command_function m_fun;
+
+public:
+    static constexpr char start_char = '/';
+
+    chat_command(std::string_view name, std::string_view description, command_permission_bitset permissions, chat_command_function &&fun)
+        : m_name(name), m_description(description), m_permissions{permissions}, m_fun{std::move(fun)} {}
+
+    std::string_view name() const {
+        return m_name;
+    }
+
+    std::string_view description() const {
+        return m_description;
+    }
+
+    command_permission_bitset permissions() const {
+        return m_permissions;
+    }
+
+    void operator()(int user_id, string_span args) const {
+        m_fun(user_id, args);
+    }
 };
 
 struct game_session {
@@ -37,24 +85,6 @@ struct game_session {
 
 using session_ptr = std::shared_ptr<game_session>;
 using session_weak_ptr = std::weak_ptr<game_session>;
-
-enum class command_permissions {
-    lobby_owner,
-    lobby_waiting,
-    lobby_playing,
-    lobby_finished,
-    lobby_in_game,
-};
-
-using command_permission_bitset = enums::bitset<command_permissions>;
-
-struct lobby_command : chat_command {
-    command_permission_bitset permissions;
-
-    lobby_command(chat_command &&command, command_permission_bitset permissions)
-        : chat_command{std::move(command)}
-        , permissions{permissions} {}
-};
 
 namespace connection_state {
     struct not_validated {
@@ -113,12 +143,13 @@ struct lobby_bot {
     server_messages::lobby_user_update make_user_update() const;
 };
 
-struct game_lobby {
-    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, const game_options &options)
+struct game_lobby : lobby_interface {
+    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, loaded_options options)
         : m_mgr{mgr}
         , lobby_id{lobby_id}
         , name{crop_lobby_name(name)}
-        , options{options} {}
+        , current_handle{std::move(options.handle)}
+        , options{std::move(options.options)} {}
 
     game_manager *m_mgr;
 
@@ -126,7 +157,8 @@ struct game_lobby {
     int game_id = 0;
 
     std::string name;
-    game_options options;
+    game_loader::handle_ptr current_handle;
+    options_ptr options;
 
     std::string password;
 
@@ -143,12 +175,15 @@ struct game_lobby {
 
     std::unique_ptr<banggame::game_interface> m_game;
 
-    std::vector<lobby_command> m_commands;
+    std::vector<chat_command> m_commands;
+
+    void update_current_handle();
 
     auto connected_users(this auto &&self) {
         return std::forward_like<decltype(self)>(self.users) | rv::remove_if(&game_user::is_disconnected);
     }
 
+    const game_user &find_user(int user_id) const;
     game_user &find_user(int user_id);
     game_user &find_user(session_ptr session);
     game_user &find_user(std::string_view name_or_id);
@@ -156,15 +191,13 @@ struct game_lobby {
     std::pair<game_user &, bool> add_user(session_ptr session);
     int add_bot();
 
+    void register_chat_commands();
+
     static std::string crop_lobby_name(const std::string &name);
 
     server_messages::lobby_update make_lobby_update(session_ptr owner) const;
 
     lobby_security get_security(session_ptr owner) const;
-
-    void add_command(chat_command command, command_permission_bitset permissions = {}) {
-        m_commands.emplace_back(std::move(command), permissions);
-    }
 
     void broadcast_message(const server_message &msg);
 
@@ -173,6 +206,24 @@ struct game_lobby {
 
     void add_chat_message(server_messages::lobby_chat message, game_user *is_read_for = nullptr);
     void send_chat_message(int user_id, server_messages::lobby_chat message);
+
+    void check_result(const game_result &result);
+
+    // lobby_interface
+    std::string_view get_lobby_name() const override { return name; }
+    int get_game_id() const override { return game_id; }
+
+    std::span<const int> get_user_ids() const override { return connected_user_ids; }
+    std::string get_username(int user_id) const override;
+
+    void add_game_command(std::string_view name, std::string_view description, bool cheat, game_command_function function) override;
+    
+    void send_translated_chat(int user_id, std::string_view message, string_span args) override;
+    void send_game_update(int user_id, std::string update) override;
+
+    void finish_game() override;
+
+    void save_game_report(const game_report &report) const override;
 };
 
 using user_map = std::unordered_map<id_type, session_ptr>;

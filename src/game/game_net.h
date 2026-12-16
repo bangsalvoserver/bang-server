@@ -13,13 +13,13 @@ namespace banggame {
 
     struct game_update_record {
         update_target target;
-        json::raw_string content;
+        std::string content;
         game_duration duration;
     };
 
     struct saved_log_record {
         update_target target;
-        json::raw_string content;
+        std::string content;
     };
 
     class game_net_manager : public game_context {
@@ -31,9 +31,9 @@ namespace banggame {
         std::unordered_map<int, player_ptr> m_players_by_userid;
 
     public:
-        json::raw_string serialize_update(const game_update &update) const;
+        std::string serialize_update(const game_update &update) const;
 
-        void handle_game_action(player_ptr origin, const json::json &value);
+        game_result handle_game_action(player_ptr origin, const json::json &value);
 
     public:
         player_ptr find_player_by_userid(int user_id) const; 

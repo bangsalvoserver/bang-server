@@ -99,37 +99,8 @@ void game_manager::tick() {
     if (std::erase_if(m_lobbies, [&](auto &pair) {
         game_lobby &lobby = pair.second;
         if (lobby.state == lobby_state::playing && lobby.m_game) {
-            try {
-                {
-                    auto guard = logging::push_context(std::format("game {}", lobby.name));
-                    lobby.m_game->tick();
-                }
-
-                lobby.m_game->get_pending_updates(lobby.connected_user_ids, [&](int user_id, update_content update) {
-                    send_message(lobby.find_user(user_id).session->client, server_messages::game_update{ std::move(update) });
-                });
-
-                if (lobby.m_game->is_game_over()) {
-                    game_report report = lobby.m_game->get_game_report();
-                    report.game_id = lobby.game_id;
-                    report.lobby_name = lobby.name;
-                    for (player_game_report &p : report.players) {
-                        if (auto bot_it = rn::find(lobby.bots, p.user_id, &lobby_bot::user_id); bot_it != lobby.bots.end()) {
-                            p.username = bot_it->make_user_update().username;
-                        } else {
-                            p.username = lobby.find_user(p.user_id).session->username;
-                        }
-                    }
-                    game_stats::save_game(report);
-
-                    lobby.state = lobby_state::finished;
-                    broadcast_lobby_update(lobby);
-                }
-            } catch (const game_error &e) {
-                lobby.state = lobby_state::finished;
-                lobby.add_chat_message({ 0, "GAME_ERROR", {chat_format_arg::string{e.what()}}, lobby_chat_flag::translated });
-                broadcast_lobby_update(lobby);
-            }
+            auto guard = logging::push_context(std::format("game {}", lobby.name));
+            lobby.check_result(lobby.m_game->tick());
         }
         if (lobby.connected_user_ids.empty()) {
             if (--lobby.lifetime <= ticks{0}) {
@@ -239,10 +210,10 @@ void game_manager::handle_message(client_messages::lobby_make &&args, session_pt
     }
 
     id_type lobby_id = m_lobbies.empty() ? 1 : m_lobbies.rbegin()->first + 1;
-    game_lobby &lobby = m_lobbies.try_emplace(lobby_id, this, lobby_id, args.name, args.options).first->second;
+    game_lobby &lobby = m_lobbies.try_emplace(lobby_id, this, lobby_id, args.name, std::move(args.options)).first->second;
     tracking::track_lobby_count(m_lobbies.size());
 
-    register_chat_commands(lobby);
+    lobby.register_chat_commands();
 
     game_user &user = lobby.add_user(session).first;
     user.flags.add(game_user_flag::lobby_owner);
@@ -253,7 +224,7 @@ void game_manager::handle_message(client_messages::lobby_make &&args, session_pt
 
     broadcast_lobby_update(lobby);
 
-    send_message(session->client, server_messages::lobby_entered{ user.user_id, lobby.lobby_id, lobby.name, lobby.options });
+    send_message(session->client, server_messages::lobby_entered{ user.user_id, lobby.lobby_id, lobby.name, lobby.options->serialize() });
     send_message(session->client, user.make_user_update());
 
     lobby.add_chat_message({ 0, "USER_JOINED_LOBBY", {chat_format_arg::user{ user.user_id }}, lobby_chat_flag::translated }, &user);
@@ -274,11 +245,13 @@ void game_manager::handle_message(client_messages::lobby_game_options &&args, se
         throw lobby_error("ERROR_LOBBY_NOT_WAITING");
     }
 
-    lobby.options = args.options;
+    lobby.options = std::move(args.options.options);
+    lobby.current_handle = std::move(args.options.handle);
     
+    server_messages::lobby_game_options out_message{ lobby.options->serialize() };
     for (const game_user &user : lobby.connected_users()) {
         if (user.session != session) {
-            send_message(user.session->client, server_messages::lobby_game_options{ args.options });
+            send_message(user.session->client, out_message);
         }
     }
 }
@@ -286,7 +259,7 @@ void game_manager::handle_message(client_messages::lobby_game_options &&args, se
 void game_manager::handle_join_lobby(session_ptr session, game_lobby &lobby) {
     auto [new_user, inserted] = lobby.add_user(session);
 
-    send_message(session->client, server_messages::lobby_entered{ new_user.user_id, lobby.lobby_id, lobby.name, lobby.options });
+    send_message(session->client, server_messages::lobby_entered{ new_user.user_id, lobby.lobby_id, lobby.name, lobby.options->serialize() });
     
     if (inserted && lobby.m_game && !lobby.m_game->contains_user(new_user.user_id)) {
         new_user.flags.add(game_user_flag::spectator);
@@ -314,13 +287,7 @@ void game_manager::handle_join_lobby(session_ptr session, game_lobby &lobby) {
     
     if (lobby.m_game) {
         send_message(session->client, server_messages::game_started{ lobby.game_id });
-
-        lobby.m_game->get_spectator_join_updates([&](update_content update) {
-            send_message(session->client, server_messages::game_update{ std::move(update) });
-        });
-        lobby.m_game->get_rejoin_updates(new_user.user_id, [&](update_content update) {
-            send_message(session->client, server_messages::game_update{ std::move(update) });
-        });
+        lobby.check_result(lobby.m_game->rejoin_user(0, new_user.user_id));
     }
 
     broadcast_lobby_update(lobby);
@@ -437,12 +404,12 @@ void game_manager::handle_message(client_messages::lobby_chat &&args, session_pt
             
             size_t space_pos = message.find_first_of(" \t");
             auto cmd_name = std::string_view(message).substr(0, space_pos);
-            auto cmd_it = rn::find(lobby.m_commands, cmd_name, &lobby_command::name);
+            auto cmd_it = rn::find(lobby.m_commands, cmd_name, &chat_command::name);
             if (cmd_it == lobby.m_commands.end()) {
                 throw lobby_error("INVALID_COMMAND_NAME");
             }
 
-            auto permissions = cmd_it->permissions;
+            auto permissions = cmd_it->permissions();
 
             game_user &user = lobby.find_user(session);
 
@@ -466,6 +433,10 @@ void game_manager::handle_message(client_messages::lobby_chat &&args, session_pt
                 throw lobby_error("ERROR_LOBBY_NOT_IN_GAME");
             }
 
+            if (permissions.check(command_permissions::game_cheat) && !m_config.enable_cheats) {
+                throw lobby_error("ERROR_GAME_CHEATS_NOT_ENABLED");
+            }
+
             std::vector<std::string> args;
 
             if (space_pos != std::string::npos) {
@@ -477,7 +448,7 @@ void game_manager::handle_message(client_messages::lobby_chat &&args, session_pt
                 }
             }
 
-            (*cmd_it)(lobby, user.user_id, args);
+            (*cmd_it)(user.user_id, args);
         }
     }
 }
@@ -497,13 +468,15 @@ void game_manager::handle_message(client_messages::lobby_return &&args, session_
         throw lobby_error("ERROR_LOBBY_WAITING");
     }
 
-    lobby.broadcast_message(server_messages::lobby_entered{ user.user_id, lobby.lobby_id, lobby.name, lobby.options });
+    lobby.broadcast_message(server_messages::lobby_entered{ user.user_id, lobby.lobby_id, lobby.name, lobby.options->serialize() });
 
     lobby.bots.clear();
     lobby.m_game.reset();
 
-    std::erase_if(lobby.m_commands, [](const lobby_command &command) {
-        return command.permissions.check(command_permissions::lobby_in_game);
+    lobby.update_current_handle();
+
+    std::erase_if(lobby.m_commands, [](const chat_command &command) {
+        return command.permissions().check(command_permissions::game_command);
     });
 
     lobby.state = lobby_state::waiting;
@@ -550,14 +523,14 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     size_t num_players = rn::count_if(lobby.connected_users(), std::not_fn(&game_user::is_spectator));
     
     int num_bots = 0;
-    if (lobby.options.add_bots && num_players < lobby.options.max_players) {
-        num_bots = lobby.options.max_players - num_players;
-        num_players = lobby.options.max_players;
+    if (lobby.options->add_bots() && num_players < lobby.options->max_players()) {
+        num_bots = lobby.options->max_players() - num_players;
+        num_players = lobby.options->max_players();
     }
 
     if (num_players < 3) {
         throw lobby_error("ERROR_NOT_ENOUGH_PLAYERS");
-    } else if (num_players > lobby.options.max_players) {
+    } else if (num_players > lobby.options->max_players()) {
         throw lobby_error("ERROR_TOO_MANY_PLAYERS");
     }
 
@@ -567,11 +540,9 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     lobby.broadcast_message(server_messages::game_started{ lobby.game_id });
 
     auto guard = logging::push_context(std::format("game {}", lobby.name));
-    lobby.m_game = std::make_unique<banggame::game>(lobby.options);
 
-    lobby.m_game->get_game_commands(m_options.enable_cheats, [&](chat_command command) {
-        lobby.add_command(std::move(command), command_permissions::lobby_in_game);
-    });
+    lobby.update_current_handle();
+    lobby.m_game = lobby.current_handle->api().create_game(lobby, *lobby.options);
 
     std::vector<int> user_ids;
     for (const game_user &user : lobby.connected_users()) {
@@ -586,7 +557,7 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     
     broadcast_lobby_update(lobby);
 
-    lobby.m_game->start_game(user_ids);
+    lobby.check_result(lobby.m_game->start_game(user_ids));
 }
 
 void game_manager::handle_message(client_messages::game_rejoin &&args, session_ptr session) {
@@ -604,12 +575,12 @@ void game_manager::handle_message(client_messages::game_rejoin &&args, session_p
         throw lobby_error("ERROR_USER_NOT_SPECTATOR");
     }
 
-    if (rn::contains(lobby.connected_user_ids, args.user_id)) {
+    if (args.user_id == 0 || rn::contains(lobby.connected_user_ids, args.user_id)) {
         throw lobby_error("ERROR_PLAYER_NOT_REJOINABLE");
     }
 
     if (args.user_id < 0) {
-        if (lobby.options.allow_bot_rejoin) {
+        if (lobby.options->allow_bot_rejoin()) {
             auto it = rn::find(lobby.bots, args.user_id, &lobby_bot::user_id);
             if (it == lobby.bots.end()) {
                 throw lobby_error("ERROR_CANNOT_FIND_BOT");
@@ -621,11 +592,7 @@ void game_manager::handle_message(client_messages::game_rejoin &&args, session_p
     }
 
     lobby.remove_user_flag(user, game_user_flag::spectator);
-    lobby.m_game->rejoin_user(args.user_id, user.user_id);
-    
-    lobby.m_game->get_rejoin_updates(user.user_id, [&](update_content update) {
-        send_message(session->client, server_messages::game_update{ std::move(update) });
-    });
+    lobby.check_result(lobby.m_game->rejoin_user(args.user_id, user.user_id));
 
     broadcast_lobby_update(lobby);
 }
@@ -645,7 +612,7 @@ void game_manager::handle_message(client_messages::game_replace_bot &&args, sess
         throw lobby_error("ERROR_LOBBY_NOT_PLAYING");
     }
 
-    if (args.user_id < 0) {
+    if (args.user_id <= 0) {
         throw lobby_error("ERROR_CANNOT_REPLACE_BOT");
     }
 
@@ -653,7 +620,9 @@ void game_manager::handle_message(client_messages::game_replace_bot &&args, sess
         throw lobby_error("ERROR_PLAYER_NOT_DISCONNECTED");
     }
 
-    lobby.m_game->rejoin_user(args.user_id, lobby.add_bot());
+    auto guard = logging::push_context(std::format("game {}", lobby.name));
+
+    lobby.check_result(lobby.m_game->rejoin_user(args.user_id, lobby.add_bot()));
 
     broadcast_lobby_update(lobby);
 }
@@ -669,12 +638,6 @@ void game_manager::handle_message(client_messages::game_action &&args, session_p
         throw lobby_error("ERROR_LOBBY_NOT_PLAYING");
     }
 
-    try {
-        auto guard = logging::push_context(std::format("game {}", lobby.name));
-        lobby.m_game->handle_game_action(user.user_id, args.action);
-    } catch (const game_error &e) {
-        lobby.state = lobby_state::finished;
-        lobby.add_chat_message({ 0, "GAME_ERROR", {chat_format_arg::string{e.what()}}, lobby_chat_flag::translated });
-        broadcast_lobby_update(lobby);
-    }
+    auto guard = logging::push_context(std::format("game {}", lobby.name));
+    lobby.check_result(lobby.m_game->handle_game_action(user.user_id, args.action));
 }

@@ -9,7 +9,7 @@
 #include "effects/base/requests.h"
 #include "effects/base/death.h"
 
-#include "net/logging.h"
+#include "common/logging.h"
 
 namespace banggame {
 

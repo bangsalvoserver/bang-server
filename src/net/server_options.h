@@ -1,7 +1,7 @@
 #ifndef __SERVER_OPTIONS_H__
 #define __SERVER_OPTIONS_H__
 
-#include "options.h"
+#include "common/options.h"
 
 namespace banggame {
     

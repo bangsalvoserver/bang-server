@@ -6,7 +6,7 @@
 
 #include "utils/type_name.h"
 
-#include "net/logging.h"
+#include "common/logging.h"
 
 namespace banggame {
 

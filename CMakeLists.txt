@@ -17,52 +17,70 @@ if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0601)
 endif()
 
-# external dependencies
+# common dependencies
 
 add_library(banglibs INTERFACE)
-
-# uwebsockets
-
-add_subdirectory(external/uwebsockets)
-target_link_libraries(banglibs INTERFACE uwebsockets)
 
 # reflect
 
 add_subdirectory(external/reflect)
 target_link_libraries(banglibs INTERFACE reflect)
 
-# sqlite
-
-find_package(SQLite3 REQUIRED)
-target_link_libraries(banglibs INTERFACE SQLite::SQLite3)
-
-# cxxopts
-
-find_package(cxxopts REQUIRED)
-target_link_libraries(banglibs INTERFACE cxxopts::cxxopts)
-
 # rapidjson
 
 add_subdirectory(external/rapidjson)
 target_link_libraries(banglibs INTERFACE RapidJSON)
 
+# server-only dependencies
+
+add_library(serverlibs INTERFACE)
+
+# uwebsockets
+
+add_subdirectory(external/uwebsockets)
+target_link_libraries(serverlibs INTERFACE uwebsockets)
+
+# cxxopts
+
+find_package(cxxopts REQUIRED)
+target_link_libraries(serverlibs INTERFACE cxxopts::cxxopts)
+
+# sqlite
+
+find_package(SQLite3 REQUIRED)
+target_link_libraries(serverlibs INTERFACE SQLite::SQLite3)
+
 # libpng
 
 find_package(PNG REQUIRED)
-target_link_libraries(banglibs INTERFACE PNG::PNG)
+target_link_libraries(serverlibs INTERFACE PNG::PNG)
+
+# banggame library
+
+add_library(banggame MODULE "")
+set_target_properties(banggame PROPERTIES POSITION_INDEPENDENT_CODE ON OUTPUT_NAME "banggame")
+
+target_include_directories(banggame PRIVATE src)
+target_link_libraries(banggame PRIVATE banglibs)
 
 # bang server executable
 
 add_executable(bangserver "")
 
 target_include_directories(bangserver PRIVATE src)
-target_link_libraries(bangserver PRIVATE banglibs)
+target_link_libraries(bangserver PRIVATE serverlibs banglibs ${CMAKE_DL_LIBS})
 
-target_precompile_headers(bangserver PRIVATE
-    <ranges>
-    <format>
-    <variant>
-    <chrono>
-)
+if(WIN32)
+    # the module imports the logging functions from the executable
+    target_compile_definitions(bangserver PRIVATE BANG_BUILDING_HOST)
+    set_target_properties(bangserver PROPERTIES ENABLE_EXPORTS ON)
+    set_target_properties(banggame PROPERTIES PREFIX "lib")
+    target_link_libraries(banggame PRIVATE bangserver)
+else()
+    target_link_options(bangserver PRIVATE
+        "LINKER:--export-dynamic-symbol=check_logging_level"
+        "LINKER:--export-dynamic-symbol=do_log"
+    )
+endif()
 
 add_subdirectory(src)

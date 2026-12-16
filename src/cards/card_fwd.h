@@ -6,6 +6,8 @@
 #include "utils/int_set.h"
 #include "utils/misc.h"
 
+#include "common/game_interface_types.h"
+
 #include <any>
 #include <generator>
 #include <unordered_map>
