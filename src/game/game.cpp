@@ -15,9 +15,6 @@
 #include "possible_to_play.h"
 #include "give_card.h"
 
-#include "net/lobby.h"
-#include "net/manager.h"
-
 namespace banggame {
 
     static game_updates::preload_assets make_preload_assets_update(game_ptr table) {
@@ -154,15 +151,25 @@ namespace banggame {
         return find_player_by_userid(user_id) != nullptr;
     }
 
-    void game::handle_game_action(int user_id, const json::json &action) {
+    game_result<> game::handle_game_action(int user_id, const json::json &action) {
         if (is_waiting()) {
-            throw lobby_error("ERROR_GAME_STATE_WAITING");
+            return lobby_failure("ERROR_GAME_STATE_WAITING");
         }
         player_ptr origin = find_player_by_userid(user_id);
         if (!origin) {
-            throw lobby_error("ERROR_USER_NOT_CONTROLLING_PLAYER");
+            return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
         }
-        game_table::handle_game_action(origin, action);
+        try {
+            return game_table::handle_game_action(origin, action);
+        } catch (const json::deserialize_error &e) {
+            return invalid_message_failure(e.what());
+        } catch (const game_error &e) {
+            m_lobby.invalidate_game("GAME_ERROR", e.what());
+            return {};
+        } catch (const std::exception &e) {
+            m_lobby.invalidate_game("UNKNOWN_ERROR", e.what());
+            return {};
+        }
     }
 
     void game::get_pending_updates(std::span<const int> user_ids, consumer_callback<int, update_content> callback) {
@@ -355,10 +362,10 @@ namespace banggame {
         return true;
     }
 
-    void game::rejoin_user(int old_user_id, int new_user_id) {
+    game_result<> game::rejoin_user(int old_user_id, int new_user_id) {
         player_ptr target = find_player_by_userid(old_user_id);
         if (!target) {
-            throw lobby_error("ERROR_CANNOT_FIND_PLAYER");
+            return lobby_failure("ERROR_CANNOT_FIND_PLAYER");
         }
         update_player_userid(target, new_user_id);
         add_update(game_updates::player_add{ target });
@@ -366,6 +373,8 @@ namespace banggame {
         if (target->is_bot()) {
             commit_bot_rejoin(target);
         }
+
+        return {};
     }
 
     void game::start_game(std::span<int> user_ids) {
@@ -589,28 +598,37 @@ namespace banggame {
         add_update(std::move(spectator_target), make_request_update(*req));
     }
 
-    void game::get_game_commands(bool enable_cheats, consumer_callback<chat_command> callback) const {
+    void game::get_game_commands(bool enable_cheats, consumer_callback<game_command_info> callback) const {
         if (enable_cheats) {
-            callback({"give", "GIVE_CARD_DESCRIPTION", [&](game_lobby &lobby, int user_id, std::string_view card_name) {
-                player_ptr target = find_player_by_userid(user_id);
+            callback({"give", "GIVE_CARD_DESCRIPTION", [](game_interface *ptr, int user_id, string_span args) -> game_result<> {
+                game *self = static_cast<game *>(ptr);
+
+                player_ptr target = self->find_player_by_userid(user_id);
                 if (!target) {
-                    throw lobby_error("ERROR_USER_NOT_CONTROLLING_PLAYER");
+                    return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
                 }
 
-                if (pending_requests() || is_waiting() || m_playing != target) {
-                    throw lobby_error("ERROR_PLAYER_NOT_IN_TURN");
+                if (self->pending_requests() || self->is_waiting() || self->m_playing != target) {
+                    return lobby_failure("ERROR_PLAYER_NOT_IN_TURN");
                 }
 
-                if (!give_card(target, card_name)) {
-                    throw lobby_error("ERROR_CANNOT_FIND_CARD");
+                if (args.empty()) {
+                    return lobby_failure("ERROR_MUST_SPECIFY_CARD_NAME");
                 }
+
+                if (!give_card(target, args[0])) {
+                    return lobby_failure("ERROR_CANNOT_FIND_CARD");
+                }
+
+                return {};
             }});
         }
 
-        callback({"seed", "GET_RNG_SEED_DESCRIPTION", [&](game_lobby &lobby, int user_id) {
-            lobby.send_chat_message(user_id, {0,
-                "GAME_SEED", {chat_format_arg::string{std::format("{}", rng_seed)}}, lobby_chat_flag::translated
-            });
+        callback({"seed", "GET_RNG_SEED_DESCRIPTION", [](game_interface *ptr, int user_id, string_span args) -> game_result<> {
+            game *self = static_cast<game *>(ptr);
+
+            self->m_lobby.send_translated_chat(user_id, "GAME_SEED", std::array{ std::format("{}", self->rng_seed) });
+            return {};
         }});
     }
 

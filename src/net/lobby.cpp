@@ -197,4 +197,33 @@ namespace banggame {
     void game_lobby::send_chat_message(int user_id, server_messages::lobby_chat message) {
         m_mgr->send_message(find_user(user_id).session->client, std::move(message));
     }
+
+    void game_lobby::send_translated_chat(int user_id, std::string_view message, string_span args) {
+        send_chat_message(user_id, {
+            0, std::string(message),
+            args
+                | rv::transform([](const std::string &arg) { return chat_format_arg::string{ arg }; })
+                | rn::to<server_messages::chat_format_args>(),
+            lobby_chat_flag::translated
+        });
+    }
+
+    void game_lobby::invalidate_game(std::string_view error_type, std::string_view reason) {
+        state = lobby_state::finished;
+        add_chat_message({ 0, std::string(error_type), {chat_format_arg::string{ std::string(reason) }}, lobby_chat_flag::translated });
+        m_mgr->broadcast_lobby_update(*this);
+    }
+
+    std::string game_lobby::get_username(int user_id) {
+        if (user_id < 0) {
+            if (auto bot_it = rn::find(bots, user_id, &lobby_bot::user_id); bot_it != bots.end()) {
+                return bot_it->make_user_update().username;
+            } else {
+                return {};
+            }
+        } else {
+            return find_user(user_id).session->username;
+        }
+    }
+
 }

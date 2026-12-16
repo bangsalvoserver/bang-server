@@ -6,8 +6,8 @@
 
 #include "request_timer.h"
 #include "play_verify.h"
-
-#include "net/lobby.h"
+#include "game_table.h"
+#include "expansion_set.h"
 
 namespace json {
     
@@ -209,7 +209,7 @@ namespace banggame {
         return json::to_string<game_update, game_context>(update, *this);
     }
 
-    static void check_timer_id(player_ptr origin, const json::json &value) {
+    static bool check_timer_id(player_ptr origin, const json::json &value) {
         std::optional<timer_id_t> timer_id, current_timer_id;
         if (auto it = value.FindMember("timer_id"); it != value.MemberEnd()) {
             timer_id = json::deserialize<timer_id_t>(it->value);
@@ -218,17 +218,17 @@ namespace banggame {
             current_timer_id = timer->get_timer_id();
         }
 
-        if (timer_id != current_timer_id) {
-            throw lobby_error("ERROR_TIMER_EXPIRED");
-        }
+        return timer_id == current_timer_id;
     }
 
-    void game_net_manager::handle_game_action(player_ptr origin, const json::json &value) {
+    game_result<> game_net_manager::handle_game_action(player_ptr origin, const json::json &value) {
         if (!value.IsObject()) {
             throw json::deserialize_error("Cannot deserialize game_action: value is not an object");
         }
         
-        check_timer_id(origin, value);
+        if (!check_timer_id(origin, value)) {
+            return lobby_failure("ERROR_TIMER_EXPIRED");
+        }
 
         auto action = deserialize_game_action(value, *this);
         auto result = verify_and_play(origin, action);
@@ -244,6 +244,8 @@ namespace banggame {
                 add_update(update_target::includes(origin), game_updates::game_prompt{ prompt.message.message });
             }
         }, result);
+
+        return {};
     }
 
     player_ptr game_net_manager::find_player_by_userid(int user_id) const {

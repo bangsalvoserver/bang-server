@@ -3,7 +3,7 @@
 
 #include "game_update.h"
 
-#include "net/options.h"
+#include "common/options.h"
 
 namespace banggame {
     

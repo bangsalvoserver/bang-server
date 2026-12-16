@@ -1,8 +1,9 @@
 #include "game_stats_db.h"
 
+#include "common/logging.h"
+
 #include "utils/sqlite3_wrapper.h"
 #include "utils/enums.h"
-#include "logging.h"
 
 #include <format>
 
@@ -75,14 +76,14 @@ namespace game_stats {
                 stmt.bind(4, report.ended_at);
                 stmt.bind(5, report.num_players);
                 stmt.bind(6, report.num_rounds);
-                stmt.bind(7, json::to_string(report.options));
+                stmt.bind(7, report.options);
                 stmt.step();
             }
 
-            for (const player_game_report &p : report.players) {
+            for (const json::raw_string &p : report.players) {
                 auto stmt = s_connection.prepare("INSERT INTO game_players (game_id, player_report) VALUES (?1, ?2)");
                 stmt.bind(1, report.game_id);
-                stmt.bind(2, json::to_string(p));
+                stmt.bind(2, p);
                 stmt.step();
             }
         } catch (const sql::sql_error &error) {
@@ -109,21 +110,18 @@ namespace game_stats {
                 report.ended_at = stmt.column_int64(3);
                 report.num_players = stmt.column_int(4);
                 report.num_rounds = stmt.column_int(5);
-                report.options = json::parse_string<game_options>(stmt.column_text(6));
+                report.options = stmt.column_text(6);
             }
 
             auto stmt = s_connection.prepare("SELECT player_report FROM game_players WHERE game_id = ?1");
             stmt.bind(1, game_id);
             while (stmt.step()) {
-                auto player_report = stmt.column_text(0);
-                report.players.push_back(json::parse_string<player_game_report>(player_report));
+                report.players.push_back(stmt.column_text(0));
             }
 
             return report;
         } catch (const sql::sql_error &error) {
             logging::error("SQL error: {}", error.what());
-        } catch (const json::deserialize_error &error) {
-            logging::error("JSON error: {}", error.what());
         }
         return std::nullopt;
     }

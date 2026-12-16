@@ -1,11 +1,15 @@
 #ifndef __LOBBY_H__
 #define __LOBBY_H__
 
-#include "options.h"
 #include "messages.h"
 #include "image_registry.h"
 
-#include "game/game.h"
+#include "common/game_interface.h"
+#include "common/options.h"
+
+#include "utils/misc.h"
+
+#include <map>
 
 namespace banggame {
 
@@ -20,6 +24,66 @@ struct lobby_error : std::runtime_error {
 
 struct critical_error : std::runtime_error {
     using std::runtime_error::runtime_error;
+};
+
+// the game reports errors as values, the host turns them back into the exceptions its message dispatcher handles
+[[noreturn]] inline void throw_failure(const game_failure &failure) {
+    switch (failure.type) {
+    case game_failure::kind::invalid_message:
+        throw json::deserialize_error(failure.message);
+    case game_failure::kind::lobby_error:
+    default:
+        throw lobby_error(failure.message);
+    }
+}
+
+inline void check_result(const game_result<> &result) {
+    if (!result) {
+        throw_failure(result.error());
+    }
+}
+
+using chat_command_function = std::move_only_function<void(int user_id, string_span args) const>;
+
+class chat_command {
+private:
+    std::string m_name;
+    std::string m_description;
+    chat_command_function m_fun;
+
+public:
+    static constexpr char start_char = '/';
+
+    struct raw_args_t {};
+    static constexpr raw_args_t raw_args{};
+
+    template<typename Function>
+    chat_command(std::string_view name, std::string_view description, Function &&fun)
+        : m_name(name)
+        , m_description(description)
+        , m_fun{[fun=std::move(fun)](int user_id, string_span args) {
+            [&]<size_t ... I>(std::index_sequence<I ...>) {
+                std::invoke(fun, user_id, (I < args.size() ? args[I] : std::string{}) ...);
+            }(std::make_index_sequence<argument_number_v<std::remove_cvref_t<Function>> - 1>());
+        }} {}
+
+    // the function receives the arguments as they are, without padding or truncation
+    chat_command(std::string_view name, std::string_view description, raw_args_t, chat_command_function &&fun)
+        : m_name(name)
+        , m_description(description)
+        , m_fun{std::move(fun)} {}
+
+    std::string_view name() const {
+        return m_name;
+    }
+
+    std::string_view description() const {
+        return m_description;
+    }
+
+    void operator()(int user_id, string_span args) const {
+        m_fun(user_id, args);
+    }
 };
 
 struct game_session {
@@ -113,12 +177,12 @@ struct lobby_bot {
     server_messages::lobby_user_update make_user_update() const;
 };
 
-struct game_lobby {
-    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, const game_options &options)
+struct game_lobby : lobby_interface {
+    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, options_ptr options)
         : m_mgr{mgr}
         , lobby_id{lobby_id}
         , name{crop_lobby_name(name)}
-        , options{options} {}
+        , options{std::move(options)} {}
 
     game_manager *m_mgr;
 
@@ -126,7 +190,7 @@ struct game_lobby {
     int game_id = 0;
 
     std::string name;
-    game_options options;
+    options_ptr options;
 
     std::string password;
 
@@ -173,6 +237,11 @@ struct game_lobby {
 
     void add_chat_message(server_messages::lobby_chat message, game_user *is_read_for = nullptr);
     void send_chat_message(int user_id, server_messages::lobby_chat message);
+
+    // lobby_interface
+    void send_translated_chat(int user_id, std::string_view message, string_span args) override;
+    void invalidate_game(std::string_view error_type, std::string_view reason) override;
+    std::string get_username(int user_id) override;
 };
 
 using user_map = std::unordered_map<id_type, session_ptr>;

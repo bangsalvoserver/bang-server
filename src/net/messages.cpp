@@ -2,7 +2,7 @@
 
 #include "cards/vtables.h"
 
-#include "utils/json_serial.h"
+#include "common/game_interface.h"
 
 namespace banggame {
     

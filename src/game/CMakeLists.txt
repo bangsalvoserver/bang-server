@@ -5,6 +5,7 @@ PRIVATE
     bot_suggestion.cpp
     card.cpp
     game.cpp
+    game_module.cpp
     game_net.cpp
     game_options.cpp
     game_stats.cpp

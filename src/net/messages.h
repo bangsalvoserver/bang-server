@@ -1,7 +1,7 @@
 #ifndef __MESSAGES_H__
 #define __MESSAGES_H__
 
-#include "game/game_options.h"
+#include "common/game_interface_types.h"
 
 #include "utils/enum_bitset.h"
 
@@ -34,12 +34,12 @@ namespace banggame {
         struct lobby_make {
             std::string name;
             std::string password;
-            game_options options;
+            options_ptr options;
         };
 
         struct lobby_game_options {
             struct transparent{};
-            game_options options;
+            options_ptr options;
         };
 
         struct lobby_join {
@@ -168,12 +168,12 @@ namespace banggame {
             int user_id;
             id_type lobby_id;
             std::string name;
-            game_options options;
+            json::raw_string options;
         };
 
         struct lobby_game_options {
             struct transparent{};
-            game_options options;
+            json::raw_string options;
         };
 
         struct lobby_removed {
