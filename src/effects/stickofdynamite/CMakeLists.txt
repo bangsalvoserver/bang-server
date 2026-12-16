@@ -1,3 +1,3 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     ruleset.cpp
 )

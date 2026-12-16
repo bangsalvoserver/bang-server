@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     benny_brawler.cpp
     cactus.cpp
     cattle_truck.cpp

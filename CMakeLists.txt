@@ -17,52 +17,56 @@ if(WIN32)
     add_compile_definitions(_WIN32_WINNT=0x0601)
 endif()
 
-# external dependencies
+# common dependencies
 
 add_library(banglibs INTERFACE)
-
-# uwebsockets
-
-add_subdirectory(external/uwebsockets)
-target_link_libraries(banglibs INTERFACE uwebsockets)
 
 # reflect
 
 add_subdirectory(external/reflect)
 target_link_libraries(banglibs INTERFACE reflect)
 
-# sqlite
-
-find_package(SQLite3 REQUIRED)
-target_link_libraries(banglibs INTERFACE SQLite::SQLite3)
-
-# cxxopts
-
-find_package(cxxopts REQUIRED)
-target_link_libraries(banglibs INTERFACE cxxopts::cxxopts)
-
 # rapidjson
 
 add_subdirectory(external/rapidjson)
 target_link_libraries(banglibs INTERFACE RapidJSON)
 
+# server-only dependencies
+
+add_library(serverlibs INTERFACE)
+
+# uwebsockets
+
+add_subdirectory(external/uwebsockets)
+target_link_libraries(serverlibs INTERFACE uwebsockets)
+
+# cxxopts
+
+find_package(cxxopts REQUIRED)
+target_link_libraries(serverlibs INTERFACE cxxopts::cxxopts)
+
+# sqlite
+
+find_package(SQLite3 REQUIRED)
+target_link_libraries(serverlibs INTERFACE SQLite::SQLite3)
+
 # libpng
 
 find_package(PNG REQUIRED)
-target_link_libraries(banglibs INTERFACE PNG::PNG)
+target_link_libraries(serverlibs INTERFACE PNG::PNG)
+
+# banggame library
+
+add_library(banggame STATIC "")
+
+target_include_directories(banggame PRIVATE src)
+target_link_libraries(banggame PRIVATE banglibs)
 
 # bang server executable
 
 add_executable(bangserver "")
 
 target_include_directories(bangserver PRIVATE src)
-target_link_libraries(bangserver PRIVATE banglibs)
-
-target_precompile_headers(bangserver PRIVATE
-    <ranges>
-    <format>
-    <variant>
-    <chrono>
-)
+target_link_libraries(bangserver PRIVATE serverlibs banglibs banggame)
 
 add_subdirectory(src)

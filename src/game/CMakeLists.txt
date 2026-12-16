@@ -1,5 +1,4 @@
-target_sources(bangserver
-PRIVATE
+target_sources(banggame PRIVATE
     bot_ai.cpp
     bot_rules.cpp
     bot_suggestion.cpp
