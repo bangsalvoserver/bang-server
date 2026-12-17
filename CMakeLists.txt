@@ -70,9 +70,17 @@ add_executable(bangserver "")
 target_include_directories(bangserver PRIVATE src)
 target_link_libraries(bangserver PRIVATE serverlibs banglibs ${CMAKE_DL_LIBS})
 
-target_link_options(bangserver PRIVATE
-    "LINKER:--export-dynamic-symbol=check_logging_level"
-    "LINKER:--export-dynamic-symbol=do_log"
-)
+if(WIN32)
+    # the module imports the logging functions from the executable
+    target_compile_definitions(bangserver PRIVATE BANG_BUILDING_HOST)
+    set_target_properties(bangserver PROPERTIES ENABLE_EXPORTS ON)
+    set_target_properties(banggame PROPERTIES PREFIX "lib")
+    target_link_libraries(banggame PRIVATE bangserver)
+else()
+    target_link_options(bangserver PRIVATE
+        "LINKER:--export-dynamic-symbol=check_logging_level"
+        "LINKER:--export-dynamic-symbol=do_log"
+    )
+endif()
 
 add_subdirectory(src)

@@ -1,6 +1,13 @@
 #include "game_loader.h"
 
-#include <dlfcn.h>
+#ifdef _WIN32
+    #define WIN32_LEAN_AND_MEAN
+    #define NOMINMAX
+    #include <windows.h>
+    #include <system_error>
+#else
+    #include <dlfcn.h>
+#endif
 
 #include <atomic>
 #include <mutex>
@@ -10,21 +17,50 @@
 
 namespace game_loader {
 
+#ifdef _WIN32
+    static constexpr std::string_view module_suffix = ".dll";
+
+    static void *open_library(const std::filesystem::path &path) {
+        return LoadLibraryW(path.c_str());
+    }
+    static void *find_symbol(void *handle, const char *name) {
+        return reinterpret_cast<void *>(GetProcAddress(static_cast<HMODULE>(handle), name));
+    }
+    static void close_library(void *handle) {
+        FreeLibrary(static_cast<HMODULE>(handle));
+    }
+    static std::string last_error() {
+        return std::system_category().message(GetLastError());
+    }
+#else
+    static constexpr std::string_view module_suffix = ".so";
+
+    static void *open_library(const std::filesystem::path &path) {
+        return dlopen(path.c_str(), RTLD_NOW | RTLD_LOCAL);
+    }
+    static void *find_symbol(void *handle, const char *name) {
+        return dlsym(handle, name);
+    }
+    static void close_library(void *handle) {
+        dlclose(handle);
+    }
+    static std::string last_error() {
+        return dlerror();
+    }
+#endif
+
     game_module_handle::game_module_handle(const std::filesystem::path& path) {
-        m_handle = dlopen(
-            path.c_str(),
-            RTLD_NOW | RTLD_LOCAL
-        );
+        m_handle = open_library(path);
 
         if (!m_handle) {
-            throw std::runtime_error(dlerror());
+            throw std::runtime_error(last_error());
         }
 
         using get_module_api_fun = banggame::game_module_api (*)();
-        auto get_api = reinterpret_cast<get_module_api_fun>(dlsym(m_handle, "get_game_module_api"));
+        auto get_api = reinterpret_cast<get_module_api_fun>(find_symbol(m_handle, "get_game_module_api"));
 
         if (!get_api) {
-            dlclose(m_handle);
+            close_library(m_handle);
             m_handle = nullptr;
             throw std::runtime_error("Missing module entry point");
         }
@@ -34,7 +70,7 @@ namespace game_loader {
 
     game_module_handle::~game_module_handle() {
         if (m_handle) {
-            dlclose(m_handle);
+            close_library(m_handle);
         }
     }
 
@@ -53,7 +89,7 @@ namespace game_loader {
 
             const auto filename = entry.path().filename().string();
 
-            if (!filename.starts_with("libbanggame") || !filename.ends_with(".so"))
+            if (!filename.starts_with("libbanggame") || !filename.ends_with(module_suffix))
                 continue;
 
             const auto time = entry.last_write_time();

@@ -4,6 +4,7 @@
 #include <format>
 
 #include "utils/enums.h"
+#include "export.h"
 
 namespace logging {
 
@@ -18,8 +19,8 @@ namespace logging {
         off
     };
 
-    extern "C" bool check_logging_level(level local_level);
-    extern "C" void do_log(level local_level, std::string_view message);
+    extern "C" BANG_HOST_API bool check_logging_level(level local_level);
+    extern "C" BANG_HOST_API void do_log(level local_level, std::string_view message);
 
     class log_function {
     public:

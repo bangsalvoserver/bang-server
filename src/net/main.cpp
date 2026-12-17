@@ -134,7 +134,9 @@ int main(int argc, char **argv) {
 
     std::signal(SIGTERM, handle_stop);
     std::signal(SIGINT, handle_stop);
+#ifndef _WIN32
     std::signal(SIGUSR1, handle_reload);
+#endif
     
     tracking::track_zero();
     try {
