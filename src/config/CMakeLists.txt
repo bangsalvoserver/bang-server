@@ -32,10 +32,11 @@ add_custom_command(
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 add_library(bang_cards_obj OBJECT "${bang_cards_cpp}")
+set_target_properties(bang_cards_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(bang_cards_obj PRIVATE ..)
 target_link_libraries(bang_cards_obj PRIVATE banglibs)
 
-target_link_libraries(bangserver PRIVATE bang_cards_obj)
+target_link_libraries(banggame PRIVATE bang_cards_obj)
 
 set(bot_info_cpp "${CMAKE_CURRENT_BINARY_DIR}/bot_info.cpp")
 add_custom_command(
@@ -82,7 +83,8 @@ add_custom_command(
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
 add_library(bot_settings_obj OBJECT "${bot_settings_cpp}")
+set_target_properties(bot_settings_obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
 target_include_directories(bot_settings_obj PRIVATE ..)
 target_link_libraries(bot_settings_obj PRIVATE banglibs)
 
-target_link_libraries(bangserver PRIVATE bot_settings_obj)
+target_link_libraries(banggame PRIVATE bot_settings_obj)

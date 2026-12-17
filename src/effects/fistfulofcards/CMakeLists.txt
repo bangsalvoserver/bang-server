@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     blood_brothers.cpp
     deadman.cpp
     fistfulofcards.cpp

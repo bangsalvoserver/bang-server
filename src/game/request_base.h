@@ -4,7 +4,8 @@
 #include <memory>
 
 #include "cards/game_string.h"
-#include "net/options.h"
+
+#include "common/options.h"
 
 namespace banggame {
 

@@ -8,7 +8,8 @@
 
 #include "cards/card_defs.h"
 
-#include "game_options.h"
+#include "common/game_report.h"
+#include "common/game_interface_types.h"
 
 namespace banggame {
 
@@ -45,17 +46,6 @@ namespace banggame {
         player_tracking stats;
     };
 
-    struct game_report {
-        int game_id = 0;
-        std::string lobby_name;
-        int64_t started_at = 0;
-        int64_t ended_at = 0;
-        int num_players = 0;
-        int num_rounds = 0;
-        game_options options;
-        std::vector<player_game_report> players;
-    };
-
     class game_tracking {
     private:
         std::unordered_map<player_ptr, player_tracking> m_stats;
@@ -68,7 +58,7 @@ namespace banggame {
     
     public:
         void init_tracking(game_ptr game);
-        game_report get_game_report(const_game_ptr game) const;
+        game_report get_game_report(const_game_ptr game, lobby_interface &lobby) const;
     };
 
 }

@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     apache_kid.cpp
     bellestar.cpp
     bill_noface.cpp

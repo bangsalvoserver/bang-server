@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     annie_oakey.cpp
     brothel.cpp
     buffalo_bell.cpp

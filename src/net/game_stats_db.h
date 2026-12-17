@@ -1,12 +1,7 @@
 #ifndef __GAME_STATS_DB_H__
 #define __GAME_STATS_DB_H__
 
-#include <string>
-#include <string_view>
-#include <optional>
-#include <vector>
-
-#include "game/game_stats.h"
+#include "common/game_report.h"
 
 namespace game_stats {
 

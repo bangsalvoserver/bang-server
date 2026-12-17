@@ -1,4 +1,4 @@
-#include "logging.h"
+#include "common/logging.h"
 
 #include <chrono>
 #include <mutex>
@@ -7,10 +7,14 @@
 namespace logging {
     std::mutex lock;
 
-    level log_function::global_level = level::status;
+    static level global_level = level::status;
 
-    void set_logging_level(level global_level) {
-        log_function::global_level = global_level;
+    extern "C" bool check_logging_level(level local_level) {
+        return enums::indexof(global_level) <= enums::indexof(local_level);
+    }
+
+    void set_logging_level(level new_global_level) {
+        global_level = new_global_level;
     }
 
     using log_context = std::vector<std::string>;
@@ -31,7 +35,7 @@ namespace logging {
         }
     }
 
-    void log_function::do_log(std::string_view message) const {
+    extern "C" void do_log(level local_level, std::string_view message) {
         std::scoped_lock guard{lock};
 
         FILE *out = enums::indexof(local_level) >= enums::indexof(level::warning) ? stderr : stdout;

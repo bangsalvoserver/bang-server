@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     big_spencer.cpp
     bone_orchard.cpp
     changewws.cpp

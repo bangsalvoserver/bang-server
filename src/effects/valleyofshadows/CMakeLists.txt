@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     aim.cpp
     backfire.cpp
     bandidos.cpp

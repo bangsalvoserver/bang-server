@@ -1,5 +1,4 @@
-target_sources(bangserver
-PRIVATE
+target_sources(banggame PRIVATE
     card.cpp
     cards.cpp
     player.cpp

@@ -1,5 +1,4 @@
-target_sources(bangserver
-PRIVATE
+target_sources(banggame PRIVATE
     cube_slot.cpp
     move_cube_slot.cpp
     player_per_cube.cpp

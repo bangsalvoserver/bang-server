@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     claus_the_saint.cpp
     emiliano.cpp
     handcuffs.cpp

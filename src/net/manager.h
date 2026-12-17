@@ -3,7 +3,8 @@
 
 #include "lobby.h"
 #include "wsserver.h"
-#include "logging.h"
+
+#include "common/logging.h"
 
 #include <random>
 

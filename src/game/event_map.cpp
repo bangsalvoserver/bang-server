@@ -1,6 +1,7 @@
 #include "event_map.h"
 
-#include "net/logging.h"
+#include "common/logging.h"
+
 #include "utils/type_name.h"
 
 namespace std {
