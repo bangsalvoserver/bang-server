@@ -1,4 +1,5 @@
 #include "common/game_interface.h"
+#include "common/export.h"
 
 #include "game.h"
 #include "game_options.h"
@@ -59,7 +60,7 @@ namespace banggame {
 
     }
 
-    extern "C" game_module_api get_game_module_api() {
+    extern "C" BANG_EXPORT game_module_api get_game_module_api() {
         return {
             .deserialize_options = [](const json::json &value) -> options_ptr {
                 return std::make_unique<game_options_impl>(game_options::deserialize_json(value));
