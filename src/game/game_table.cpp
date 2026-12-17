@@ -9,7 +9,7 @@
 #include "effects/base/requests.h"
 #include "effects/base/death.h"
 
-#include "net/logging.h"
+#include "common/logging.h"
 
 namespace banggame {
 
@@ -35,6 +35,7 @@ namespace banggame {
 
     card_ptr game_table::add_card(const card_data &data) {
         int card_id = m_cards_storage.size() + 1;
+        add_update(game_updates::add_card_data{ card_id, data });
         return &m_cards_storage.try_emplace(card_id, this, card_id, data).first->second;
     }
 
@@ -59,6 +60,7 @@ namespace banggame {
                 target_card->visibility = {};
                 target_card->pocket = pocket_type::none;
                 target_card->owner = nullptr;
+                target_card->flags.clear();
             }
             add_update(game_updates::remove_cards{ std::move(cards) });
         }

@@ -22,7 +22,7 @@ namespace banggame {
     static void init_stations_and_train(player_ptr origin) {
         origin->m_game->remove_cards(origin->m_game->m_stations);
 
-        origin->m_game->add_cards_to(sample_elements(
+        origin->m_game->add_cards_to(random_elements(
             origin->m_game->m_stations_deck,
             std::max(int(origin->m_game->m_players.size()), 4),
             origin->m_game->rng
@@ -70,7 +70,7 @@ namespace banggame {
         init_stations_and_train(origin);
     }
 
-    void ruleset_greattrainrobbery::on_apply(game_ptr game) {
+    void ruleset_greattrainrobbery::on_apply(game_ptr game) const {
         game->add_listener<event_type::on_game_setup>({nullptr, 1}, init_stations_and_train);
 
         game->add_listener<event_type::check_equip_card>(nullptr, [](player_ptr origin, card_ptr origin_card, player_ptr target, const effect_context &ctx) -> game_string {

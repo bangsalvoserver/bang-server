@@ -28,7 +28,6 @@ namespace banggame {
         is_missed,
         is_prompt,
         play_as_bang,
-        single_target,
         multi_target,
         target_players,
     };
@@ -62,9 +61,12 @@ namespace banggame {
         skip_turn,
         legend,
         removed,
-        winner,
-        positive_karma,
-        negative_karma
+        winner
+    };
+
+    enum class card_flag {
+        inactive,
+        copied
     };
 }
 

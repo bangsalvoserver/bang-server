@@ -39,9 +39,8 @@ character:
     effects:
       - max_usages(1)
       - discard card self | hand
-      - none card self | table
-      - none card notself | table
-    mth_effect: switch_cards(2,3)
+      - gift_card card self | table
+      - switch_cards card notself | table
   - name: RAY_OWE
     image: 28_ray_owe
     equip:
@@ -67,7 +66,6 @@ character:
     image: 28_steve_tengo
     equip:
       - steve_tengo
-      - steve_tengo_nodisable
     tags:
       - pardner(6)
 
@@ -88,7 +86,6 @@ main_deck:
     color: blue
     equip:
       - coffin
-      - coffin_nodisable
   # - name: UNDERTAKER
   # TODO: add role visibility by player
   #   image: 28_becchino
@@ -167,7 +164,7 @@ main_deck:
       - predraw_check(-3)
       - coyotes
     tags:
-      - penalty
+      - penalty(-1)
   - name: FEUD
     image: 28_faida
     signs:
@@ -263,7 +260,8 @@ main_deck:
     effects:
       - min_cubes(4)
       - none self_cubes(3)
-      - switch_self card notself | table
+      - gift_card
+      - switch_cards card notself | table
   - name: FISHING
     image: 28_pesca
     signs:

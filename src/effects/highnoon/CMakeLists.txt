@@ -1,4 +1,4 @@
-target_sources(bangserver PRIVATE
+target_sources(banggame PRIVATE
     ghosttown.cpp
     hangover.cpp
     highnoon.cpp

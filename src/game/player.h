@@ -5,6 +5,12 @@
 
 namespace banggame {
 
+    struct bot_karma_event {
+        player_ptr origin;
+        bool hostile;
+        int applied;
+    };
+
     struct player {
         game_ptr m_game;
         int id;
@@ -26,9 +32,13 @@ namespace banggame {
 
         player_flags m_player_flags;
 
+        int m_bot_karma = 0;
+
+        std::vector<bot_karma_event> m_bot_karma_log;
+
         player(game_ptr game, int id): m_game(game), id(id) {}
 
-        void equip_card(card_ptr card, bool skip_enable = false);
+        void equip_card(card_ptr card, bool skip_enable = false, bool instant = false);
         card_ptr find_equipped_card(const_card_ptr card) const;
 
         void enable_equip(card_ptr target_card);
@@ -36,8 +46,8 @@ namespace banggame {
 
         card_ptr random_hand_card() const;
         
-        void add_to_hand(card_ptr card);
-        void draw_card(int ncards = 1, card_ptr origin_card = nullptr);
+        void add_to_hand(card_ptr card, bool instant = false);
+        void draw_card(int ncards = 1, card_ptr origin_card = nullptr, bool instant = false);
 
         bool disown_card(card_ptr target_card, bool used = false);
         

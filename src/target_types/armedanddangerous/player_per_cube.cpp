@@ -7,47 +7,50 @@
 
 namespace banggame {
 
-    bool targeting_player_per_cube::is_possible(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) {
+    static constexpr effect_flags flags { effect_flag::multi_target };
+
+    bool targeting_player_per_cube::is_possible(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
         return contains_at_least(target_player.possible_targets(origin_card, origin, effect, ctx), extra_players);
     }
 
-    targeting_player_per_cube::value_type targeting_player_per_cube::random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) {
+    scored_target<targeting_player_per_cube::value_type> targeting_player_per_cube::random_target(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) const {
+        auto all_cubes = get_all_cubes(origin, ctx);
+        
         auto players = target_player.possible_targets(origin_card, origin, effect, ctx);
-        
-        size_t max_count = std::min<size_t>(count_cubes(origin), rn::distance(players) - static_cast<size_t>(extra_players));
-        size_t ncubes = std::uniform_int_distribution<size_t>{0, max_count}(origin->m_game->bot_rng);
-        
-        auto random_cubes = sample_elements(target_cubes.get_all_cubes(origin), ncubes, origin->m_game->bot_rng);
-        auto random_players = sample_elements(players, ncubes + extra_players, origin->m_game->bot_rng);
-        return { std::move(random_cubes), std::move(random_players) };
+
+        auto evaluate_fun = [&](player_ptr target) {
+            if (auto prompt = effect.on_prompt(origin_card, origin, target, flags, ctx)) return prompts::evaluate_prompt(prompt);
+            return effect.evaluate(origin_card, origin, target, ctx);
+        };
+
+        int count_cubes = rn::count_if(all_cubes, [](const auto &cube) { return cube.score >= 0; });
+        int count_players = rn::count_if(players, [&](player_ptr p) { return evaluate_fun(p) >= 0; });
+
+        int ncubes = count_players > extra_players ? std::min(count_cubes, count_players - extra_players) : 0;
+
+        auto [random_cubes, cube_score] = random_max_elements(all_cubes, ncubes, origin->m_game->bot_rng, &scored_cube::score, &scored_cube::target);
+        auto [random_players, score] = random_max_elements(players, ncubes + extra_players, origin->m_game->bot_rng, evaluate_fun);
+        return { value_type{ std::move(random_cubes), std::move(random_players) }, score };
     }
 
-    game_string targeting_player_per_cube::get_error(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) {
-        for (card_ptr c : target.cubes) {
-            if (c->owner != origin) {
-                return {"ERROR_TARGET_NOT_SELF", origin_card};
-            }
-        }
+    game_string targeting_player_per_cube::get_error(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) const {
         if (target.cubes.size() + extra_players != target.players.size()) {
             return "ERROR_INVALID_TARGETS";
         }
+        MAYBE_RETURN(verify_selected_cubes(origin_card, origin, target.cubes, ctx));
+        
+        player_set players;
         for (player_ptr target : target.players) {
+            if (players.contains(target)) {
+                return {"ERROR_DUPLICATED_PLAYER", target};
+            }
+            players.add(target);
             MAYBE_RETURN(target_player.get_error(origin_card, origin, effect, ctx, target));
         }
         return {};
     }
 
-    static effect_flags get_flags(const targeting_player_per_cube::value_type &target) {
-        effect_flags flags = effect_flag::multi_target;
-        if (target.players.size() == 1) {
-            flags.add(effect_flag::single_target);
-        }
-        return flags;
-    }
-
-    prompt_string targeting_player_per_cube::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) {
-        effect_flags flags = get_flags(target);
-
+    prompt_string targeting_player_per_cube::on_prompt(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) const {
         return prompts::select_prompt(rv::concat(
             rv::single(target_cubes.on_prompt(origin_card, origin, effect, ctx, target.cubes)),
 
@@ -57,16 +60,14 @@ namespace banggame {
         ));
     }
 
-    void targeting_player_per_cube::add_context(card_ptr origin_card, player_ptr origin, const effect_holder &effect, effect_context &ctx, const value_type &target) {
+    void targeting_player_per_cube::add_context(card_ptr origin_card, player_ptr origin, const effect_holder &effect, effect_context &ctx, const value_type &target) const {
         target_cubes.add_context(origin_card, origin, effect, ctx, target.cubes);
         for (player_ptr target : target.players) {
             target_player.add_context(origin_card, origin, effect, ctx, target);
         }
     }
 
-    void targeting_player_per_cube::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) {
-        effect_flags flags = get_flags(target);
-
+    void targeting_player_per_cube::on_play(card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx, const value_type &target) const {
         target_cubes.on_play(origin_card, origin, effect, ctx, target.cubes);
         for (player_ptr target : target.players) {
             effect.on_play(origin_card, origin, target, flags, ctx);

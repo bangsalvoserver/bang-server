@@ -19,7 +19,7 @@ namespace banggame {
             drawn_card->move_to(pocket_type::selection, target);
         }
 
-        void on_pick(card_ptr) override {
+        void on_pick(card_ptr target_card) override {
             pop_request();
 
             target->m_game->add_log("LOG_DRAWN_CARD_FOR", target, drawn_card, origin_card);
@@ -36,18 +36,15 @@ namespace banggame {
             return resolve_type::dismiss;
         }
 
-        prompt_string pick_prompt(card_ptr target_card) const override {
-            if (target->is_bot() && !drawn_card->sign.is_diamonds()) {
-                return "BOT_UNNECESSARY_REVEAL";
-            }
-            return {};
+        int evaluate_pick(card_ptr target_card) const override {
+            return drawn_card->sign.is_diamonds() ? 5 : -5;
         }
 
-        prompt_string resolve_prompt() const override {
-            if (target->is_bot() && drawn_card->sign.is_diamonds()) {
-                return "BOT_CAN_REVEAL";
+        int evaluate_resolve() const override {
+            if (drawn_card->sign.is_diamonds()) {
+                return -5;
             }
-            return {};
+            return 0;
         }
 
         void on_resolve() override {
@@ -65,7 +62,7 @@ namespace banggame {
         }
     };
 
-    void effect_eva_place::on_play(card_ptr origin_card, player_ptr origin) {
+    void effect_eva_place::on_play(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->queue_request<request_eva_place>(origin_card, nullptr, origin);
     }
 }

@@ -6,7 +6,8 @@
 
 #include "game/game_table.h"
 #include "game/game_options.h"
-#include "game/prompts.h"
+#include "game/bot_suggestion.h"
+#include "game/play_verify.h"
 
 namespace banggame {
 
@@ -33,10 +34,12 @@ namespace banggame {
 
             target->m_game->add_log("LOG_CHARACTER_CHOICE", target, character);
 
-            character->set_visibility(card_visibility::shown);
+            bool instant = target->m_game->m_options.instant_initial_draw;
+
+            character->set_visibility(card_visibility::shown, nullptr, instant);
 
             target->m_max_hp = target->get_character_max_hp();
-            target->set_hp(target->m_max_hp);
+            target->set_hp(target->m_max_hp, instant);
 
             target->enable_equip(character);
         }, 190);
@@ -71,13 +74,13 @@ namespace banggame {
         }
     }
 
-    prompt_string request_discard::pick_prompt(card_ptr target_card) const {
-        return prompts::bot_check_discard_card(target, target_card);
+    int request_discard::evaluate_pick(card_ptr target_card) const {
+        return bot_suggestion::evaluate_discard_card(target, target_card);
     }
 
     bool request_discard::can_pick(card_ptr target_card) const {
         return target_card->pocket == pocket_type::player_hand && target_card->owner == target
-            && !target->m_game->is_usage_disabled(target_card);
+            && !get_use_card_error(target, target_card);
     }
     
     void request_discard::on_pick(card_ptr target_card) {
@@ -121,8 +124,8 @@ namespace banggame {
         }
     }
 
-    prompt_string request_discard_pass::pick_prompt(card_ptr target_card) const {
-        return prompts::bot_check_discard_card(target, target_card);
+    int request_discard_pass::evaluate_pick(card_ptr target_card) const {
+        return bot_suggestion::evaluate_discard_card(target, target_card);
     }
 
     bool request_discard_pass::can_pick(card_ptr target_card) const {

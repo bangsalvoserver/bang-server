@@ -1,15 +1,16 @@
 #include "wsserver.h"
 
-#include "logging.h"
 #include "tracking.h"
+#include "game_loader.h"
+#include "game_stats_db.h"
 #include "image_registry.h"
 
 #include "utils/json_serial.h"
 #include "utils/parse_string.h"
 #include "utils/misc.h"
 
-#include "cards/bang_cards.h"
-#include "cards/card_serial.h"
+#include "common/logging.h"
+#include "common/game_interface.h"
 
 #include <stdexcept>
 
@@ -104,11 +105,28 @@ namespace net {
                 if (length) {
                     res->writeHeader("Access-Control-Allow-Origin","*");
                     res->writeHeader("Content-Type", "application/json");
-                    res->end(json::to_string(tracking::get_tracking_for(*length, max_count.value_or(3000))));
+                    res->end(json::to_string(tracking::get_tracking_for(*length, max_count.value_or(1000))));
                 } else {
                     res->writeStatus("400 Bad Request");
                     res->writeHeader("Access-Control-Allow-Origin","*");
                     res->end(length.error());
+                }
+            })
+            .get("/games/:id", [this](auto *res, auto *req) {
+                if (auto id = utils::parse_string<int>(req->getParameter("id"))) {
+                    if (auto report = game_stats::get_game(*id)) {
+                        res->writeHeader("Access-Control-Allow-Origin","*");
+                        res->writeHeader("Content-Type", "application/json");
+                        res->end(json::to_string(*report));
+                    } else {
+                        res->writeStatus("404 Not Found");
+                        res->writeHeader("Access-Control-Allow-Origin","*");
+                        res->end();
+                    }
+                } else {
+                    res->writeStatus("400 Bad Request");
+                    res->writeHeader("Access-Control-Allow-Origin","*");
+                    res->end();
                 }
             })
             .get("/image/:hash", [this](auto *res, auto *req) {
@@ -128,18 +146,16 @@ namespace net {
                 }
             })
             .get("/cards/:deck", [this](auto *res, auto *req) {
-                if (auto deck = enums::from_string<banggame::card_deck_type>(req->getParameter("deck"))) {
-                    auto cards = banggame::get_card_deck(*deck);
-                    if (!cards.empty()) {
-                        res->writeHeader("Access-Control-Allow-Origin","*");
-                        res->writeHeader("Content-Type", "application/json");
-                        res->end(json::to_string(cards));
-                        return;
-                    }
+                std::string cards = game_loader::get_game_module_handle()->api().get_card_deck_json(req->getParameter("deck"));
+                if (!cards.empty()) {
+                    res->writeHeader("Access-Control-Allow-Origin","*");
+                    res->writeHeader("Content-Type", "application/json");
+                    res->end(cards);
+                } else {
+                    res->writeStatus("400 Bad Request");
+                    res->writeHeader("Access-Control-Allow-Origin","*");
+                    res->end();
                 }
-                res->writeStatus("400 Bad Request");
-                res->writeHeader("Access-Control-Allow-Origin","*");
-                res->end();
             })
             .listen(port, listen_options, [=, this](us_listen_socket_t *listen_socket) {
                 if (listen_socket) {

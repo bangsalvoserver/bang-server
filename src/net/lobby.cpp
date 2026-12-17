@@ -4,6 +4,7 @@
 #include "messages.h"
 
 #include "utils/range_utils.h"
+#include "utils/random_element.h"
 
 namespace banggame {
 
@@ -18,7 +19,7 @@ namespace banggame {
     }
 
     void game_session::set_propic(image_pixels new_propic) {
-        propic.reset(std::move(new_propic).scale_to(bot_info.propic_size));
+        propic.reset(std::move(new_propic).scale_to(get_bot_info()->propic_size));
     }
 
     server_messages::lobby_user_update game_user::make_user_update() const {
@@ -36,9 +37,21 @@ namespace banggame {
     server_messages::lobby_user_update lobby_bot::make_user_update() const {
         return {
             .user_id = user_id,
-            .username = username,
+            .username = username.empty() ? "BOT" : std::format("BOT {}", username),
             .propic = propic
         };
+    }
+
+    void game_lobby::update_current_handle() {
+        auto handle = game_loader::get_game_module_handle();
+        if (handle != current_handle) {
+            json::json_document doc;
+            std::string str = options->serialize();
+            doc.Parse(str.data(), str.size());
+
+            options = handle->api().deserialize_options(doc);
+            current_handle = std::move(handle);
+        }
     }
 
     game_user &game_lobby::find_user(int user_id) {
@@ -95,6 +108,43 @@ namespace banggame {
             connected_user_ids.push_back(user_id);
             return {user, true};
         }
+    }
+
+    template<rn::forward_range R, typename Proj, typename Rng>
+    decltype(auto) random_least_used(R &&values, const std::vector<lobby_bot> &bots, Proj proj, Rng &rng) {
+        using result_type = rn::range_value_t<R>;
+
+        auto use_count = [&](const auto &value) {
+            size_t count = 0;
+            for (const auto &bot : bots) {
+                if (std::invoke(proj, bot) == value) ++count;
+            }
+            return count;
+        };
+        auto min_count = rn::min(values | rv::transform(use_count));
+
+        return random_element(values | rv::filter([&](const auto &value) {
+            return use_count(value) == min_count;
+        }), rng);
+    }
+
+    int game_lobby::add_bot() {
+        int bot_id = (bots.empty() ? 0 : bots.back().user_id) - 1;
+
+        std::shared_ptr<const bot_info_t> bot_info = get_bot_info();
+
+        std::string bot_name = bot_info->names.empty() ? std::string{}
+            : random_least_used(bot_info->names, bots, &lobby_bot::username, m_mgr->session_rng);
+
+        image_pixels_view bot_propic = bot_info->propics.empty() ? image_pixels_view{}
+            : random_least_used(
+                bot_info->propics | rv::transform([](const image_pixels &image) { return image_pixels_view(image); }),
+                bots, [](const lobby_bot &bot) { return image_pixels_hash(bot.propic); }, m_mgr->session_rng
+            );
+
+        auto &bot = bots.emplace_back(bot_id, std::move(bot_name), bot_propic);
+        broadcast_message(bot.make_user_update());
+        return bot_id;
     }
 
     std::string game_lobby::crop_lobby_name(const std::string &name) {
@@ -170,4 +220,33 @@ namespace banggame {
     void game_lobby::send_chat_message(int user_id, server_messages::lobby_chat message) {
         m_mgr->send_message(find_user(user_id).session->client, std::move(message));
     }
+
+    void game_lobby::send_translated_chat(int user_id, std::string_view message, string_span args) {
+        send_chat_message(user_id, {
+            0, std::string(message),
+            args
+                | rv::transform([](const std::string &arg) { return chat_format_arg::string{ arg }; })
+                | rn::to<server_messages::chat_format_args>(),
+            lobby_chat_flag::translated
+        });
+    }
+
+    void game_lobby::invalidate_game(std::string_view error_type, std::string_view reason) {
+        state = lobby_state::finished;
+        add_chat_message({ 0, std::string(error_type), {chat_format_arg::string{ std::string(reason) }}, lobby_chat_flag::translated });
+        m_mgr->broadcast_lobby_update(*this);
+    }
+
+    std::string game_lobby::get_username(int user_id) {
+        if (user_id < 0) {
+            if (auto bot_it = rn::find(bots, user_id, &lobby_bot::user_id); bot_it != bots.end()) {
+                return bot_it->make_user_update().username;
+            } else {
+                return {};
+            }
+        } else {
+            return find_user(user_id).session->username;
+        }
+    }
+
 }

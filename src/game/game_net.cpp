@@ -6,8 +6,8 @@
 
 #include "request_timer.h"
 #include "play_verify.h"
-
-#include "net/lobby.h"
+#include "game_table.h"
+#include "expansion_set.h"
 
 namespace json {
     
@@ -69,16 +69,6 @@ namespace json {
         }
     };
 
-    template<typename Context> struct serializer<const banggame::mth_vtable *, Context> {
-        static void write(const banggame::mth_vtable *value, string_writer &writer) {
-            if (value) {
-                serialize(value->name, writer);
-            } else {
-                writer.Null();
-            }
-        }
-    };
-
     void serialize_card_data(const banggame::card_data &data, string_writer &writer) {
         writer.StartObject();
         write_object_fields(data, writer);
@@ -116,63 +106,32 @@ namespace json {
         };
     };
 
-    template<> struct serializer<banggame::format_arg_value, banggame::game_context> {
-        static void write(banggame::format_arg_value pair, string_writer &writer, const banggame::game_context &ctx) {
-            struct format_int {
-                int integer;
-            };
+    template<typename Context>
+    struct serializer<banggame::game_string, Context> {
+        static void write(const banggame::game_string &str, string_writer &writer) {
+            if (str) {
+                std::string result { str.format_str };
 
-            struct format_card {
-                struct {
-                    std::string_view name;
-                    banggame::card_sign sign;
-                } card;
-            };
-
-            struct format_card_empty {
-                struct {} card;
-            };
-
-            struct format_player {
-                banggame::nullable_player player;
-            };
-
-            auto [value, type] = pair;
-            switch (type) {
-            case banggame::format_arg_type::format_number:
-                serialize(format_int{ value }, writer);
-                break;
-            case banggame::format_arg_type::format_card:
-                if (value != 0) {
-                    banggame::card_ptr target_card = ctx.find_card(value);
-                    if (!target_card) {
-                        throw serialize_error(std::format("Cannot find card {}", value));
+                for (const auto &[value, type]: str.format_args) {
+                    switch (type) {
+                    case banggame::format_arg_type::format_number:
+                        std::format_to(std::back_inserter(result), ";n{}", value);
+                        break;
+                    case banggame::format_arg_type::format_card:
+                        std::format_to(std::back_inserter(result), ";c{}", value);
+                        break;
+                    case banggame::format_arg_type::format_player:
+                        std::format_to(std::back_inserter(result), ";p{}", value);
+                        break;
                     }
-                    serialize(format_card{ .card{ target_card->name, target_card->sign }}, writer, ctx);
-                } else {
-                    serialize(format_card_empty{}, writer, ctx);
                 }
-                break;
-            case banggame::format_arg_type::format_player:
-                if (value != 0) {
-                    banggame::player_ptr target = ctx.find_player(value);
-                    if (!target) {
-                        throw serialize_error(std::format("Cannot find player {}", value));
-                    }
-                    serialize(format_player{ target }, writer, ctx);
-                } else {
-                    serialize(format_player{}, writer, ctx);
-                }
-                break;
-            default:
-                throw serialize_error("Invalid format arg type");
+
+                serialize(result, writer);
+            } else {
+                writer.String("", 0);
             }
         }
-
     };
-
-    template<> struct serializer<banggame::game_string, banggame::game_context>
-        : serializer<banggame::game_string_args, banggame::game_context> {};
 
     template<> struct serializer<banggame::animation_duration, banggame::game_context> {
         static void write(const banggame::animation_duration &duration, string_writer &writer, const banggame::game_context &context) {
@@ -250,7 +209,7 @@ namespace banggame {
         return json::to_string<game_update, game_context>(update, *this);
     }
 
-    static void check_timer_id(player_ptr origin, const json::json &value) {
+    static bool check_timer_id(player_ptr origin, const json::json &value) {
         std::optional<timer_id_t> timer_id, current_timer_id;
         if (auto it = value.FindMember("timer_id"); it != value.MemberEnd()) {
             timer_id = json::deserialize<timer_id_t>(it->value);
@@ -259,17 +218,17 @@ namespace banggame {
             current_timer_id = timer->get_timer_id();
         }
 
-        if (timer_id != current_timer_id) {
-            throw lobby_error("ERROR_TIMER_EXPIRED");
-        }
+        return timer_id == current_timer_id;
     }
 
-    void game_net_manager::handle_game_action(player_ptr origin, const json::json &value) {
+    game_result<> game_net_manager::handle_game_action(player_ptr origin, const json::json &value) {
         if (!value.IsObject()) {
             throw json::deserialize_error("Cannot deserialize game_action: value is not an object");
         }
         
-        check_timer_id(origin, value);
+        if (!check_timer_id(origin, value)) {
+            return lobby_failure("ERROR_TIMER_EXPIRED");
+        }
 
         auto action = deserialize_game_action(value, *this);
         auto result = verify_and_play(origin, action);
@@ -285,6 +244,8 @@ namespace banggame {
                 add_update(update_target::includes(origin), game_updates::game_prompt{ prompt.message.message });
             }
         }, result);
+
+        return {};
     }
 
     player_ptr game_net_manager::find_player_by_userid(int user_id) const {

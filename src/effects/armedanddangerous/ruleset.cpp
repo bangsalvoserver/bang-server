@@ -17,7 +17,7 @@ namespace banggame {
         }
     }
 
-    void ruleset_armedanddangerous::on_apply(game_ptr game) {
+    void ruleset_armedanddangerous::on_apply(game_ptr game) const {
         game->add_listener<event_type::on_game_setup>({nullptr, 4}, [](player_ptr origin){
             origin->m_game->add_tokens(card_token_type::cube, 32, token_positions::table{});
         });
@@ -51,6 +51,13 @@ namespace banggame {
 
         game->add_listener<event_type::on_discard_all>(nullptr, [](player_ptr target) {
             drop_all_cubes(target->get_character());
+        });
+
+        game->add_listener<event_type::evaluate_equip_card>(nullptr, [](player_ptr origin, card_ptr origin_card, player_ptr target, const effect_context &ctx) -> std::optional<int> {
+            if (origin == target && origin_card->is_orange()) {
+                return 2;
+            }
+            return std::nullopt;
         });
     }
 }

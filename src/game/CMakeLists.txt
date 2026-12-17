@@ -1,12 +1,13 @@
-target_sources(bangserver
-PRIVATE
+target_sources(banggame PRIVATE
     bot_ai.cpp
     bot_rules.cpp
     bot_suggestion.cpp
     card.cpp
     game.cpp
+    game_module.cpp
     game_net.cpp
     game_options.cpp
+    game_stats.cpp
     game_table.cpp
     give_card.cpp
     disabler_map.cpp

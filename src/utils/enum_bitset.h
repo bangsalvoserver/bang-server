@@ -89,6 +89,7 @@ namespace enums {
 
     public:
         static constexpr bitset_int to_bit(T value) {
+            static_assert(enum_values<T>.size() <= sizeof(bitset_int) * 8);
             return static_cast<bitset_int>(1) << indexof(value);
         }
 
@@ -104,6 +105,18 @@ namespace enums {
             m_value &= ~to_bit(value);
         }
 
+        constexpr void toggle(T value) {
+            m_value ^= to_bit(value);
+        }
+
+        constexpr void set(T value, bool active) {
+            if (active) {
+                add(value);
+            } else {
+                remove(value);
+            }
+        }
+
         constexpr void clear() {
             m_value = 0;
         }
@@ -114,6 +127,10 @@ namespace enums {
 
         constexpr operator bool() const {
             return m_value != 0;
+        }
+
+        constexpr size_t size() const {
+            return std::popcount(m_value);
         }
 
         constexpr bool check(T value) const {

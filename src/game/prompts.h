@@ -13,17 +13,13 @@ namespace banggame::prompts {
 
     prompt_string prompt_target_immunity(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags = {});
 
-    prompt_string bot_check_kill_sheriff(player_ptr origin, player_ptr target);
-
-    game_string bot_check_target_enemy(player_ptr origin, player_ptr target, bot_suggestion::action_type type = bot_suggestion::action_type::neutral);
-    
-    game_string bot_check_target_friend(player_ptr origin, player_ptr target);
-
-    prompt_string bot_check_target_card(player_ptr origin, card_ptr target);
-
-    prompt_string bot_check_discard_card(player_ptr origin, card_ptr target);
-
-    using generator = std::generator<prompt_string>;
+    inline int evaluate_prompt(const prompt_string &prompt) {
+        int score = -2;
+        for (int i = 0; i < prompt.priority; ++i) {
+            score *= 3;
+        }
+        return score;
+    }
     
     template<typename R>
     concept prompt_range = rn::input_range<R> && std::convertible_to<rn::range_value_t<R>, prompt_string>;

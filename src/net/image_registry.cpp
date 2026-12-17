@@ -1,9 +1,9 @@
 #include "image_registry.h"
 
+#include "common/logging.h"
+
 #include <unordered_map>
 #include <mutex>
-
-#include "logging.h"
 
 namespace std {
     template<> struct hash<banggame::image_pixels_hash> {

@@ -10,7 +10,7 @@
 
 namespace banggame {
     
-    void equip_lawofthewest::on_enable(card_ptr target_card, player_ptr target) {
+    void equip_lawofthewest::on_enable(card_ptr target_card, player_ptr target) const {
         target->m_game->add_listener<event_type::on_card_drawn>(target_card, [=](player_ptr origin, card_ptr drawn_card, shared_request_draw req_draw, bool &reveal) {
             if (req_draw->num_drawn_cards == 2) {
                 reveal = true;
@@ -27,7 +27,7 @@ namespace banggame {
                     return {};
                 });
                 origin->m_game->add_listener<event_type::on_play_card>(key, [=](player_ptr p, card_ptr target_card, const effect_context &ctx) {
-                    if (p == origin && (target_card == drawn_card || rn::contains(ctx.get_all<contexts::modifier_card>(), drawn_card))) {
+                    if (p == origin && (target_card == drawn_card || ctx.contains<contexts::modifier_card>(drawn_card))) {
                         origin->m_game->remove_listeners(key);
                     }
                 });

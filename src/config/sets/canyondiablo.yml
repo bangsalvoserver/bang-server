@@ -14,9 +14,8 @@ main_deck:
     image: 20_baro
     color: brown
     effects:
-      - none card self | table blue
-      - none card notself | table blue
-    mth_effect: switch_cards(0,1)
+      - gift_card card self | table blue
+      - switch_cards card notself | table blue
     tags:
       - skip_logs
   - name: MIRAGE
@@ -28,6 +27,7 @@ main_deck:
       - mirage
     tags:
       - count_as_missed
+      - missedlike(1)
   - name: BLOOD_PACT
     signs:
       - J hearts
@@ -51,6 +51,7 @@ main_deck:
       - disarm
     tags:
       - count_as_missed
+      - missedlike(1)
   - name: MOLOTOV
     signs:
       - A hearts
@@ -111,10 +112,8 @@ main_deck:
     equip:
       - lastwill
     responses:
-      - lastwill
-      - none max_cards(3, true) self
-      - none player alive notself
-    mth_response: lastwill(1,2)
+      - lastwill_select max_cards(3, true) self
+      - lastwill player alive notself
     tags:
       - preselect
   - name: INDIAN_GUIDE
@@ -201,6 +200,7 @@ main_deck:
       - bang conditional_player alive notself range_1
     tags:
       - count_as_missed
+      - missedlike(2)
   - name: ON_THE_HOUSE
     signs:
       - K hearts

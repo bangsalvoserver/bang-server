@@ -3,33 +3,25 @@
 
 #include "messages.h"
 
-#include "game/bot_rules.h"
-
 #include "utils/fixed_string.h"
 
 #include "image_registry.h"
 
+#include <filesystem>
+
 namespace banggame {
 
-    using bot_rule_list = std::span<const bot_rule>;
-
-    struct bot_settings {
-        int max_random_tries;
-        int bypass_empty_index;
-        int bypass_unconditional_index;
-        int repeat_card_nodes;
-        bot_rule_list response_rules;
-        bot_rule_list in_play_rules;
-    };
+    static constexpr uint32_t default_propic_size = 512;
 
     struct bot_info_t {
-        uint32_t propic_size;
-        std::span<const std::string_view> names;
-        std::span<const image_registry::registered_image> propics;
-        bot_settings settings;
+        uint32_t propic_size = default_propic_size;
+        std::vector<std::string> names;
+        std::vector<image_pixels> propics;
     };
 
-    extern const bot_info_t bot_info;
+    void initialize_bot_info(const std::filesystem::path &path);
+
+    std::shared_ptr<const bot_info_t> get_bot_info();
 
 }
 

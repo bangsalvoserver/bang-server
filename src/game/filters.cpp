@@ -65,7 +65,7 @@ namespace banggame {
                 return {"ERROR_TARGET_EMPTY_TABLE", origin_card, target};
 
             case target_player_filter::not_empty_cubes:
-                if (count_cubes(target) != 0) continue;
+                if (rn::any_of(cube_slots(target), [](card_ptr c) { return c->num_cubes() != 0; })) continue;
                 return {"ERROR_TARGET_EMPTY_CUBES", origin_card, target};
 
             case target_player_filter::reachable:
@@ -96,7 +96,7 @@ namespace banggame {
     }
 
     game_string check_card_filter(const_card_ptr origin_card, const_player_ptr origin, card_filter_bitset filter, card_ptr target, const effect_context &ctx) {
-        if (target == origin_card) {
+        if (target == origin_card || ctx.contains<contexts::modifier_card>(target)) {
             return {"ERROR_TARGET_PLAYING_CARD", origin_card, target};
         }
 

@@ -1,6 +1,10 @@
 #include "lastwill.h"
 
+#include "cards/filter_enums.h"
+
 #include "game/game_table.h"
+#include "game/bot_suggestion.h"
+#include "game/play_verify.h"
 #include "game/prompts.h"
 
 #include "effects/base/death.h"
@@ -30,16 +34,19 @@ namespace banggame {
         }
     };
 
-    game_string equip_lastwill::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target) {
-        MAYBE_RETURN(prompts::bot_check_target_friend(origin, target));
+    game_string equip_lastwill::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        MAYBE_RETURN(prompts::prompt_target_ghost(origin_card, origin, target));
         if (target->is_sheriff()) {
             return {"PROMPT_CARD_NO_EFFECT", origin_card};
-        } else {
-            return {};
         }
+        return {};
     }
 
-    void equip_lastwill::on_enable(card_ptr origin_card, player_ptr origin) {
+    int equip_lastwill::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        return bot_suggestion::evaluate_help(origin, target);
+    }
+
+    void equip_lastwill::on_enable(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->add_listener<event_type::on_player_death>({origin_card, -1}, [=](player_ptr target, bool tried_save) {
             if (origin == target) {
                 origin->m_game->queue_request<request_lastwill>(origin_card, origin);
@@ -47,20 +54,47 @@ namespace banggame {
         });
     }
 
-    bool effect_lastwill::can_play(card_ptr origin_card, player_ptr origin) {
+    int effect_lastwill_select::evaluate(card_ptr origin_card, player_ptr origin, card_ptr target_card) const {
+        // do not use evaluate_draw_card here, we are giving these cards away
+        if (auto value = target_card->get_tag_value(tag_type::strong)) {
+            return 2 + *value;
+        }
+
+        if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
+            return -2;
+        }
+
+        return 0;
+    }
+
+    void effect_lastwill_select::add_context(card_ptr origin_card, player_ptr origin, card_ptr target_card, effect_context &ctx) const {
+        effect_gift_card{}.add_context(origin_card, origin, target_card, ctx);
+    }
+
+    game_string effect_lastwill_select::get_error(card_ptr origin_card, player_ptr origin, card_ptr target_card) const {
+        return get_use_card_error(origin, target_card);
+    }
+
+    bool effect_lastwill::can_play(card_ptr origin_card, player_ptr origin) const {
         return origin->m_game->top_request<request_lastwill>(target_is{origin}) != nullptr;
     }
 
-    game_string handler_lastwill::on_prompt(card_ptr origin_card, player_ptr origin, const card_list &target_cards, player_ptr target) {
-        MAYBE_RETURN(prompts::bot_check_target_friend(origin, target));
-        return {};
+    int effect_lastwill::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
+        // do not use evaluate_help here, because effect_lastwill_select::evaluate could return a number too high
+        if (bot_suggestion::is_friendly(bot_suggestion::get_alignment(origin, target))) {
+            return 10;
+        }
+        return -50;
     }
 
-    void handler_lastwill::on_play(card_ptr origin_card, player_ptr origin, const card_list &target_cards, player_ptr target) {
+    void effect_lastwill::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) const {
+        bot_suggestion::signal_helpful_action(origin, target);
+
         auto req = origin->m_game->top_request<request_lastwill>();
         req->pop_request();
-        for (card_ptr chosen_card : target_cards) {
-            handler_gift_card{}.on_play(origin_card, origin, chosen_card, target);
+        
+        for (card_ptr chosen_card : ctx.get_all<contexts::gifted_card>()) {
+            resolve_gift_card(origin_card, origin, chosen_card, target, true);
         }
     }
 }

@@ -1,5 +1,4 @@
-target_sources(bangserver PRIVATE
-    a_little_nip.cpp
+target_sources(banggame PRIVATE
     add_cube.cpp
     al_preacher.cpp
     bandolier.cpp
@@ -8,7 +7,6 @@ target_sources(bangserver PRIVATE
     bloody_mary.cpp
     bomb.cpp
     buntlinespecial.cpp
-    caravan.cpp
     doublebarrel.cpp
     duck.cpp
     flintlock.cpp

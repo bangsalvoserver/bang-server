@@ -6,6 +6,8 @@
 #include "utils/int_set.h"
 #include "utils/misc.h"
 
+#include "common/game_interface_types.h"
+
 #include <any>
 #include <generator>
 #include <unordered_map>
@@ -20,6 +22,7 @@ namespace banggame {
     using card_ptr = card *;
     using player_ptr = player *;
 
+    using const_game_ptr = const game_table *;
     using const_card_ptr = const card *;
     using const_player_ptr = const player *;
 
@@ -42,7 +45,6 @@ namespace banggame {
     struct effect_vtable;
     struct equip_vtable;
     struct modifier_vtable;
-    struct mth_vtable;
 
     struct ruleset_vtable;
     struct targeting_vtable;
@@ -63,10 +65,12 @@ namespace banggame {
     enum class effect_flag;
     enum class game_flag;
     enum class player_flag;
+    enum class card_flag;
 
     using effect_flags = enums::bitset<effect_flag>;
     using game_flags = enums::bitset<game_flag>;
     using player_flags = enums::bitset<player_flag>;
+    using card_flags = enums::bitset<card_flag>;
 
     struct game_error : std::runtime_error {
         using std::runtime_error::runtime_error;

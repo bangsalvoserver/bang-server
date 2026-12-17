@@ -29,7 +29,7 @@ namespace banggame {
         pocket_type pocket = pocket_type::none;
         player_set visibility;
         
-        bool inactive = false;
+        card_flags flags;
         token_map tokens;
 
         bool is_equip_card() const;
@@ -69,13 +69,6 @@ namespace banggame {
         return rv::concat(
             target->m_characters | rv::take(1),
             target->m_table | rv::filter(&card::is_orange)
-        );
-    }
-
-    inline int count_cubes(const_player_ptr target) {
-        return rn::fold_left(
-            cube_slots(target) | rv::transform(&card::num_cubes),
-            0, std::plus{}
         );
     }
 

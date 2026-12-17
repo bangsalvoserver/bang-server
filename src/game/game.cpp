@@ -15,46 +15,20 @@
 #include "possible_to_play.h"
 #include "give_card.h"
 
-#include "net/lobby.h"
-#include "net/manager.h"
-
-#include <array>
-#include <unordered_set>
-
 namespace banggame {
 
     static game_updates::preload_assets make_preload_assets_update(game_ptr table) {
-        std::unordered_set<std::string> images;
-        for (const card_data &card : table->m_cards_storage | rv::values) {
-            if (!card.image.empty()) {
-                if (card.image.contains('/')) {
-                    images.emplace(card.image);
-                } else {
-                    images.emplace(std::format("{}/{}", card.deck, card.image));
+        game_updates::preload_assets result;
+
+        for (const auto &[name, data] : bang_cards.expansions) {
+            if (!data.expansion || table->m_options.expansions.contains(data.expansion)) {
+                for (sound_id sound : data.sounds) {
+                    result.sounds.add(sound);
                 }
-            }
-            switch (card.deck) {
-            case card_deck_type::none:
-            case card_deck_type::locomotive:
-            case card_deck_type::legends:
-                break;
-            default:
-                images.emplace(std::format("backface/{}", card.deck));
             }
         }
 
-        std::unordered_set<sound_id> sounds = bang_cards.expansions
-            | rv::values
-            | rv::filter([&](const expansion_data &data) {
-                return !data.expansion || table->m_options.expansions.contains(data.expansion);
-            })
-            | rv::for_each(&expansion_data::sounds)
-            | rn::to<std::unordered_set>();
-        
-        return {
-            .images {images | rn::to<std::vector>()},
-            .sounds {sounds | rn::to<std::vector>()}
-        };
+        return result;
     }
 
     static std::optional<game_updates::timer_status> get_request_timer_status(const request_base &req) {
@@ -76,7 +50,7 @@ namespace banggame {
                 visited_cards.add(target_card);
 
                 if (!target_card->visibility.matches(owner)) {
-                    result.emplace_back(target_card, *target_card);
+                    result.emplace_back(target_card, target_card->order);
                 }
             }
         };
@@ -177,15 +151,25 @@ namespace banggame {
         return find_player_by_userid(user_id) != nullptr;
     }
 
-    void game::handle_game_action(int user_id, const json::json &action) {
+    game_result<> game::handle_game_action(int user_id, const json::json &action) {
         if (is_waiting()) {
-            throw lobby_error("ERROR_GAME_STATE_WAITING");
+            return lobby_failure("ERROR_GAME_STATE_WAITING");
         }
         player_ptr origin = find_player_by_userid(user_id);
         if (!origin) {
-            throw lobby_error("ERROR_USER_NOT_CONTROLLING_PLAYER");
+            return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
         }
-        game_table::handle_game_action(origin, action);
+        try {
+            return game_table::handle_game_action(origin, action);
+        } catch (const json::deserialize_error &e) {
+            return invalid_message_failure(e.what());
+        } catch (const game_error &e) {
+            m_lobby.invalidate_game("GAME_ERROR", e.what());
+            return {};
+        } catch (const std::exception &e) {
+            m_lobby.invalidate_game("UNKNOWN_ERROR", e.what());
+            return {};
+        }
     }
 
     void game::get_pending_updates(std::span<const int> user_ids, consumer_callback<int, update_content> callback) {
@@ -207,6 +191,19 @@ namespace banggame {
             callback(serialize_update(update));
         };
 
+        std::vector<const_card_ptr> cards_by_order;
+        cards_by_order.reserve(m_cards_storage.size());
+
+        for (const card &c : m_cards_storage | rv::values) {
+            cards_by_order.push_back(&c);
+        }
+
+        rn::sort(cards_by_order, {}, &card::order);
+
+        for (const_card_ptr c : cards_by_order) {
+            yield_update(game_updates::add_card_data{ c->order, *c });
+        }
+
         yield_update(make_preload_assets_update(this));
 
         yield_update(game_updates::player_add{ m_players });
@@ -224,14 +221,14 @@ namespace banggame {
             }
             for (card_ptr c : range) {
                 if (c->get_visibility() == card_visibility::shown) {
-                    yield_update(game_updates::show_card{ c, *c, 0ms });
+                    yield_update(game_updates::show_card{ c, c->order, 0ms });
                 }
                 for (const auto &[token, count] : c->tokens) {
                     if (count > 0) {
                         yield_update(game_updates::add_tokens{ token, count, token_positions::card{c} });
                     }
                 }
-                if (c->inactive) {
+                if (c->flags.check(card_flag::inactive)) {
                     yield_update(game_updates::tap_card{ c, true, 0ms });
                 }
             }
@@ -318,7 +315,7 @@ namespace banggame {
 
             for (card_ptr c : target->m_characters) {
                 if (c->get_visibility() == card_visibility::show_owner) {
-                    yield_update(game_updates::show_card{ c, *c, 0ms });
+                    yield_update(game_updates::show_card{ c, c->order, 0ms });
                 }
             }
 
@@ -326,7 +323,7 @@ namespace banggame {
                 for (player_ptr p : m_players) {
                     for (card_ptr c : p->m_hand) {
                         if (c->visibility.matches(target)) {
-                            yield_update(game_updates::show_card{ c, *c, 0ms });
+                            yield_update(game_updates::show_card{ c, c->order, 0ms });
                         }
                     }
                 }
@@ -334,7 +331,7 @@ namespace banggame {
 
             for (card_ptr c : m_selection) {
                 if (c->visibility.matches(target)) {
-                    yield_update(game_updates::show_card{ c, *c, 0ms });
+                    yield_update(game_updates::show_card{ c, c->order, 0ms });
                 }
             }
 
@@ -365,17 +362,24 @@ namespace banggame {
         return true;
     }
 
-    void game::rejoin_user(int old_user_id, int new_user_id) {
+    game_result<> game::rejoin_user(int old_user_id, int new_user_id) {
         player_ptr target = find_player_by_userid(old_user_id);
         if (!target) {
-            throw lobby_error("ERROR_CANNOT_FIND_PLAYER");
+            return lobby_failure("ERROR_CANNOT_FIND_PLAYER");
         }
         update_player_userid(target, new_user_id);
         add_update(game_updates::player_add{ target });
+
+        if (target->is_bot()) {
+            commit_bot_rejoin(target);
+        }
+
+        return {};
     }
 
     void game::start_game(std::span<int> user_ids) {
         add_players(user_ids);
+        m_tracking.init_tracking(this);
 
         for (ruleset_ptr ruleset : m_options.expansions) {
             ruleset->on_apply(this);
@@ -545,7 +549,7 @@ namespace banggame {
             for (int i=0; i<cycles; ++i) {
                 for (const auto &[p, ncards] : rv::zip(players, initial_cards)) {
                     if (p->m_hand.size() < ncards) {
-                        p->draw_card();
+                        p->draw_card(1, nullptr, m_options.instant_initial_draw);
                     }
                 }
             }
@@ -594,28 +598,37 @@ namespace banggame {
         add_update(std::move(spectator_target), make_request_update(*req));
     }
 
-    void game::get_game_commands(bool enable_cheats, consumer_callback<chat_command> callback) const {
+    void game::get_game_commands(bool enable_cheats, consumer_callback<game_command_info> callback) const {
         if (enable_cheats) {
-            callback({"give", "GIVE_CARD_DESCRIPTION", [&](game_lobby &lobby, int user_id, std::string_view card_name) {
-                player_ptr target = find_player_by_userid(user_id);
+            callback({"give", "GIVE_CARD_DESCRIPTION", [](game_interface *ptr, int user_id, string_span args) -> game_result<> {
+                game *self = static_cast<game *>(ptr);
+
+                player_ptr target = self->find_player_by_userid(user_id);
                 if (!target) {
-                    throw lobby_error("ERROR_USER_NOT_CONTROLLING_PLAYER");
+                    return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
                 }
 
-                if (pending_requests() || is_waiting() || m_playing != target) {
-                    throw lobby_error("ERROR_PLAYER_NOT_IN_TURN");
+                if (self->pending_requests() || self->is_waiting() || self->m_playing != target) {
+                    return lobby_failure("ERROR_PLAYER_NOT_IN_TURN");
                 }
 
-                if (!give_card(target, card_name)) {
-                    throw lobby_error("ERROR_CANNOT_FIND_CARD");
+                if (args.empty()) {
+                    return lobby_failure("ERROR_MUST_SPECIFY_CARD_NAME");
                 }
+
+                if (!give_card(target, args[0])) {
+                    return lobby_failure("ERROR_CANNOT_FIND_CARD");
+                }
+
+                return {};
             }});
         }
 
-        callback({"seed", "GET_RNG_SEED_DESCRIPTION", [&](game_lobby &lobby, int user_id) {
-            lobby.send_chat_message(user_id, {0,
-                "GAME_SEED", {chat_format_arg::string{std::format("{}", rng_seed)}}, lobby_chat_flag::translated
-            });
+        callback({"seed", "GET_RNG_SEED_DESCRIPTION", [](game_interface *ptr, int user_id, string_span args) -> game_result<> {
+            game *self = static_cast<game *>(ptr);
+
+            self->m_lobby.send_translated_chat(user_id, "GAME_SEED", std::array{ std::format("{}", self->rng_seed) });
+            return {};
         }});
     }
 

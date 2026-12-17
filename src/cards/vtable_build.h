@@ -16,11 +16,22 @@ namespace banggame {
     #define TRY_RETURN(...) if constexpr (requires { __VA_ARGS__; }) return __VA_ARGS__
     
     template<typename T>
-    inline T effect_cast(const void *effect_value) {
-        // TODO add const to all effect member functions
-        // so we can return const T &
-        static_assert(std::is_trivially_copyable_v<T>);
+    inline const T &effect_cast(const void *effect_value) {
+        // All effect member functions must be const: a non-const hook is not
+        // callable on the returned const reference, so the requires-probing in
+        // the build_*_vtable functions would silently skip it.
         return *static_cast<const T *>(effect_value);
+    }
+
+    template<typename Fun>
+    inline auto with_target(void *target, effect_target_type type, Fun &&fun) {
+        switch (type) {
+            case effect_target_type::none: return fun();
+            case effect_target_type::player: return fun(static_cast<player_ptr>(target));
+            case effect_target_type::card: return fun(static_cast<card_ptr>(target));
+            case effect_target_type::integer: return fun(*static_cast<int*>(target));
+            default: std::unreachable();
+        }
     }
     
     template<typename T>
@@ -29,97 +40,56 @@ namespace banggame {
             .name = name,
 
             .can_play = [](const void *effect_value, card_ptr origin_card, player_ptr origin, const effect_context &ctx) -> bool {
-                auto &&value = effect_cast<T>(effect_value);
+                const T &value = effect_cast<T>(effect_value);
                 TRY_RETURN(value.can_play(origin_card, origin, ctx));
                 TRY_RETURN(value.can_play(origin_card, origin));
                 return true;
             },
 
-            .get_error = [](const void *effect_value, card_ptr origin_card, player_ptr origin, const effect_context &ctx) -> game_string {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.get_error(origin_card, origin, ctx));
-                TRY_RETURN(value.get_error(origin_card, origin));
-                return {};
+            .get_error = [](const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, const effect_context &ctx) -> game_string {
+                const T &value = effect_cast<T>(effect_value);
+                return with_target(target, type, [&](auto ... t) -> game_string {
+                    TRY_RETURN(value.get_error(origin_card, origin, t ..., ctx));
+                    TRY_RETURN(value.get_error(origin_card, origin, t ...));
+                    return {};
+                });
             },
 
-            .on_prompt = [](const void *effect_value, card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx) -> prompt_string {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.on_prompt(origin_card, origin, flags, ctx));
-                TRY_RETURN(value.on_prompt(origin_card, origin, ctx));
-                TRY_RETURN(value.on_prompt(origin_card, origin, flags));
-                TRY_RETURN(value.on_prompt(origin_card, origin));
-                return {};
+            .on_prompt = [](const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, effect_flags flags, const effect_context &ctx) -> prompt_string {
+                const T &value = effect_cast<T>(effect_value);
+                return with_target(target, type, [&](auto ... t) -> prompt_string {
+                    TRY_RETURN(value.on_prompt(origin_card, origin, t ..., flags, ctx));
+                    TRY_RETURN(value.on_prompt(origin_card, origin, t ..., ctx));
+                    TRY_RETURN(value.on_prompt(origin_card, origin, t ..., flags));
+                    TRY_RETURN(value.on_prompt(origin_card, origin, t ...));
+                    return {};
+                });
             },
 
-            .add_context = [](const void *effect_value, card_ptr origin_card, player_ptr origin, effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.add_context(origin_card, origin, ctx));
+            .evaluate = [](const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, const effect_context &ctx) -> int {
+                const T &value = effect_cast<T>(effect_value);
+                return with_target(target, type, [&](auto ... t) -> int {
+                    TRY_RETURN(value.evaluate(origin_card, origin, t ..., ctx));
+                    TRY_RETURN(value.evaluate(origin_card, origin, t ...));
+                    return 0;
+                });
             },
 
-            .on_play = [](const void *effect_value, card_ptr origin_card, player_ptr origin, effect_flags flags, const effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.on_play(origin_card, origin, flags, ctx));
-                TRY_RETURN(value.on_play(origin_card, origin, ctx));
-                TRY_RETURN(value.on_play(origin_card, origin, flags));
-                TRY_RETURN(value.on_play(origin_card, origin));
+            .add_context = [](const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, effect_context &ctx) -> void {
+                const T &value = effect_cast<T>(effect_value);
+                return with_target(target, type, [&](auto ... t) -> void {
+                    TRY_RETURN(value.add_context(origin_card, origin, t ..., ctx));
+                });
             },
 
-            .get_error_player = [](const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) -> game_string {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.get_error(origin_card, origin, target, ctx));
-                TRY_RETURN(value.get_error(origin_card, origin, target));
-                return {};
-            },
-            
-            .on_prompt_player = [](const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) -> prompt_string {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.on_prompt(origin_card, origin, target, flags, ctx));
-                TRY_RETURN(value.on_prompt(origin_card, origin, target, ctx));
-                TRY_RETURN(value.on_prompt(origin_card, origin, target, flags));
-                TRY_RETURN(value.on_prompt(origin_card, origin, target));
-                return {};
-            },
-
-            .add_context_player = [](const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.add_context(origin_card, origin, target, ctx));
-            },
-
-            .on_play_player = [](const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags, const effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.on_play(origin_card, origin, target, flags, ctx));
-                TRY_RETURN(value.on_play(origin_card, origin, target, ctx));
-                TRY_RETURN(value.on_play(origin_card, origin, target, flags));
-                TRY_RETURN(value.on_play(origin_card, origin, target));
-            },
-
-            .get_error_card = [](const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, const effect_context &ctx) -> game_string {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.get_error(origin_card, origin, target, ctx));
-                TRY_RETURN(value.get_error(origin_card, origin, target));
-                return {};
-            },
-
-            .on_prompt_card = [](const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx) -> prompt_string {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.on_prompt(origin_card, origin, target, flags, ctx));
-                TRY_RETURN(value.on_prompt(origin_card, origin, target, ctx));
-                TRY_RETURN(value.on_prompt(origin_card, origin, target, flags));
-                TRY_RETURN(value.on_prompt(origin_card, origin, target));
-                return {};
-            },
-
-            .add_context_card = [](const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.add_context(origin_card, origin, target, ctx));
-            },
-
-            .on_play_card = [](const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target, effect_flags flags, const effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
-                TRY_RETURN(value.on_play(origin_card, origin, target, flags, ctx));
-                TRY_RETURN(value.on_play(origin_card, origin, target, ctx));
-                TRY_RETURN(value.on_play(origin_card, origin, target, flags));
-                TRY_RETURN(value.on_play(origin_card, origin, target));
+            .on_play = [](const void *effect_value, card_ptr origin_card, player_ptr origin, void *target, effect_target_type type, effect_flags flags, const effect_context &ctx) -> void {
+                const T &value = effect_cast<T>(effect_value);
+                return with_target(target, type, [&](auto ... t) -> void {
+                    TRY_RETURN(value.on_play(origin_card, origin, t ..., flags, ctx));
+                    TRY_RETURN(value.on_play(origin_card, origin, t ..., ctx));
+                    TRY_RETURN(value.on_play(origin_card, origin, t ..., flags));
+                    TRY_RETURN(value.on_play(origin_card, origin, t ...));
+                });
             }
         };
     }
@@ -137,23 +107,38 @@ namespace banggame {
             .name = name,
 
             .on_prompt = [](const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) -> prompt_string {
-                auto &&value = effect_cast<T>(effect_value);
+                const T &value = effect_cast<T>(effect_value);
                 TRY_RETURN(value.on_prompt(origin_card, origin, target, ctx));
                 TRY_RETURN(value.on_prompt(origin_card, origin, target));
                 return {};
             },
 
+            .evaluate = [](const void *effect_value, card_ptr origin_card, player_ptr origin, player_ptr target, const effect_context &ctx) -> int {
+                const T &value = effect_cast<T>(effect_value);
+                TRY_RETURN(value.evaluate(origin_card, origin, target, ctx));
+                TRY_RETURN(value.evaluate(origin_card, origin, target));
+                return 0;
+            },
+
             .on_enable = [](const void *effect_value, card_ptr target_card, player_ptr target) {
-                auto &&value = effect_cast<T>(effect_value);
+                const T &value = effect_cast<T>(effect_value);
                 TRY_RETURN(value.on_enable(target_card, target));
             },
 
             .on_disable = [](const void *effect_value, card_ptr target_card, player_ptr target) {
-                auto &&value = effect_cast<T>(effect_value);
+                const T &value = effect_cast<T>(effect_value);
                 TRY_RETURN(value.on_disable(target_card, target));
             },
 
-            .is_nodisable = requires { typename T::nodisable; }
+            .on_enter = [](const void *effect_value, card_ptr target_card, player_ptr target) {
+                const T &value = effect_cast<T>(effect_value);
+                TRY_RETURN(value.on_enter(target_card, target));
+            },
+
+            .on_exit = [](const void *effect_value, card_ptr target_card, player_ptr target) {
+                const T &value = effect_cast<T>(effect_value);
+                TRY_RETURN(value.on_exit(target_card, target));
+            }
         };
     }
 
@@ -170,12 +155,12 @@ namespace banggame {
             .name = name,
 
             .add_context = [](const void *effect_value, card_ptr origin_card, player_ptr origin, effect_context &ctx) {
-                auto &&value = effect_cast<T>(effect_value);
+                const T &value = effect_cast<T>(effect_value);
                 TRY_RETURN(value.add_context(origin_card, origin, ctx));
             },
 
             .get_error = [](const void *effect_value, card_ptr origin_card, player_ptr origin, card_ptr target_card, const effect_context &ctx) -> game_string {
-                auto &&value = effect_cast<T>(effect_value);
+                const T &value = effect_cast<T>(effect_value);
                 if (target_card->is_equip_card()) {
                     if constexpr (requires { value.valid_with_equip(origin_card, origin, target_card); }) {
                         if (value.valid_with_equip(origin_card, origin, target_card)) {
@@ -211,113 +196,6 @@ namespace banggame {
 
     #define BUILD_MODIFIER_VTABLE(name, type) template<> const modifier_vtable modifier_vtable_map<#name>::value = build_modifier_vtable<type>(#name);
     #define MODIFIER_VALUE(name) modifier_vtable_map<#name>::type
-
-    using mth_index = uint8_t;
-    using index_list = std::span<const mth_index>;
-
-    template<typename HandlerType>
-    struct mth_value {
-        [[no_unique_address]] HandlerType handler;
-        index_list indices;
-    };
-
-    template<typename T>
-    T get_target_value(targets_view targets, mth_index index) {
-        try {
-            if (index < targets.size()) {
-                return targets[index].get<T>();
-            } else {
-                throw game_error("invalid access to mth: index out of range");
-            }
-        } catch (const std::bad_any_cast &) {
-            throw game_error("invalid access to mth: invalid target type");
-        }
-    }
-
-    template<typename ... Ts>
-    std::tuple<Ts ...> build_mth_args(targets_view targets, index_list indices) {
-        if (indices.size() != sizeof...(Ts)) {
-            throw game_error("invalid access to mth: invalid indices size");
-        }
-        return [&]<size_t ... Is>(std::index_sequence<Is...>) {
-            return std::tuple<Ts ...>{
-                get_target_value<Ts>(targets, indices[Is]) ...
-            };
-        }(std::index_sequence_for<Ts ...>());
-    }
-
-    template<typename ... Ts>
-    std::tuple<Ts ...> build_mth_args(targets_view targets, index_list indices, const effect_context &ctx) {
-        using args_tuple = std::tuple<Ts ...>;
-        if constexpr (sizeof...(Ts) == 0) {
-            return build_mth_args<>(targets, indices);
-        } else if constexpr (std::is_convertible_v<const effect_context &, std::tuple_element_t<sizeof...(Ts) - 1, args_tuple>>) {
-            return std::tuple_cat(
-                [&]<size_t ... Is>(std::index_sequence<Is ...>) {
-                    return build_mth_args<std::tuple_element_t<Is, args_tuple> ...>(targets, indices);
-                }(std::make_index_sequence<sizeof...(Ts) - 1>()),
-                std::tie(ctx)
-            );
-        } else {
-            return build_mth_args<Ts ...>(targets, indices);
-        }
-    }
-
-    template<typename RetType, typename HandlerType, typename ... Args>
-    using fun_mem_ptr_t = RetType (HandlerType::*)(card_ptr origin_card, player_ptr origin, Args...);
-
-    template<typename T> struct mth_unwrapper;
-
-    template<typename RetType, typename HandlerType, typename ... Args>
-    struct mth_unwrapper<fun_mem_ptr_t<RetType, HandlerType, Args...>> {
-        fun_mem_ptr_t<RetType, HandlerType, Args...> m_value;
-
-        RetType operator()(const void *effect_value, card_ptr origin_card, player_ptr origin, targets_view targets, const effect_context &ctx) {
-            auto &&value = effect_cast<mth_value<HandlerType>>(effect_value);
-            return std::apply(m_value, std::tuple_cat(
-                std::tie(value.handler, origin_card, origin),
-                build_mth_args<Args...>(targets, value.indices, ctx)
-            ));
-        }
-    };
-
-    template<typename RetType, typename HandlerType, typename ... Args>
-    mth_unwrapper(fun_mem_ptr_t<RetType, HandlerType, Args...>) -> mth_unwrapper<fun_mem_ptr_t<RetType, HandlerType, Args...>>;
-    
-    template<typename T>
-    constexpr mth_vtable build_mth_vtable(std::string_view name) {
-        return {
-            .name = name,
-
-            .get_error = [](const void *effect_value, card_ptr origin_card, player_ptr origin, targets_view targets, const effect_context &ctx) -> game_string {
-                if constexpr (requires { mth_unwrapper{&T::get_error}; }) {
-                    return mth_unwrapper{&T::get_error}(effect_value, origin_card, origin, targets, ctx);
-                }
-                return {};
-            },
-
-            .on_prompt = [](const void *effect_value, card_ptr origin_card, player_ptr origin, targets_view targets, const effect_context &ctx) -> prompt_string {
-                if constexpr (requires { mth_unwrapper{&T::on_prompt}; }) {
-                    return mth_unwrapper{&T::on_prompt}(effect_value, origin_card, origin, targets, ctx);
-                }
-                return {};
-            },
-
-            .on_play = [](const void *effect_value, card_ptr origin_card, player_ptr origin, targets_view targets, const effect_context &ctx) {
-                if constexpr (requires { mth_unwrapper{&T::on_play}; }) {
-                    mth_unwrapper{&T::on_play}(effect_value, origin_card, origin, targets, ctx);
-                }
-            }
-        };
-    }
-
-    #ifdef BUILD_MTH_VTABLE
-    #undef BUILD_MTH_VTABLE
-    #endif
-
-    #define BUILD_MTH_VTABLE(name, type) template<> const mth_vtable mth_vtable_map<#name>::value = build_mth_vtable<type>(#name);
-
-    #define MTH_VALUE(name) mth_value<mth_vtable_map<#name>::type>
     
     template<typename T>
     constexpr ruleset_vtable build_ruleset_vtable(std::string_view name) {
@@ -353,14 +231,14 @@ namespace banggame {
             },
 
             .serialize_args = [](const effect_holder &effect, json::string_writer &writer) {
-                auto &&handler = effect_cast<T>(effect.target_value);
+                const T &handler = effect_cast<T>(effect.target_value);
                 if constexpr (requires { handler.get_args(); }) {
                     json::write_object_fields(handler.get_args(), writer);
                 }
             },
 
             .possible_targets = [](card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) -> std::generator<play_card_target> {
-                auto &&handler = effect_cast<T>(effect.target_value);
+                const T &handler = effect_cast<T>(effect.target_value);
                 if constexpr (requires { handler.is_possible(origin_card, origin, effect, ctx); }) {
                     if (handler.is_possible(origin_card, origin, effect, ctx)) {
                         co_yield play_card_target{value_type{}};
@@ -372,12 +250,13 @@ namespace banggame {
                 }
             },
 
-            .random_target = [](card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) -> play_card_target {
-                auto &&handler = effect_cast<T>(effect.target_value);
-                if constexpr (requires { handler.random_target(origin_card, origin, effect, ctx); }) {
-                    return play_card_target{value_type{handler.random_target(origin_card, origin, effect, ctx)}};
+            .random_target = [](card_ptr origin_card, player_ptr origin, const effect_holder &effect, const effect_context &ctx) -> scored_target<play_card_target> {
+                auto value = effect_cast<T>(effect.target_value).random_target(origin_card, origin, effect, ctx);
+                if constexpr (std::is_convertible_v<decltype(value), value_type>) {
+                    return play_card_target{value_type{std::move(value)}};
                 } else {
-                    return play_card_target{value_type{random_element(handler.possible_targets(origin_card, origin, effect, ctx), origin->m_game->bot_rng)}};
+                    auto &[target, score] = value;
+                    return { play_card_target{value_type{std::move(target)}}, score };
                 }
             },
 

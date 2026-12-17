@@ -24,6 +24,7 @@ namespace banggame {
         bool prompt_target_immunity = false;
         bool allow_bot_rejoin = false;
         bool only_base_characters = false;
+        bool instant_initial_draw = false;
         int scenario_deck_size = 12;
         game_duration auto_resolve_timer = 1000ms;
         game_duration damage_timer = 1500ms;
@@ -39,16 +40,6 @@ namespace banggame {
         void set_option(std::string_view key, std::string_view value);
     };
 
-}
-
-namespace json {
-
-    template<typename Context>
-    struct deserializer<banggame::game_options, Context> {
-        static banggame::game_options read(const json &value, const Context &ctx) {
-            return banggame::game_options::deserialize_json(value);
-        }
-    };
 }
 
 #endif

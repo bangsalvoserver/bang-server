@@ -35,6 +35,7 @@ namespace banggame {
         size_t start_index = origin->m_characters.size();
 
         card_ptr target_card = get_card_copy(target->get_character());
+        target_card->flags.add(card_flag::copied);
         origin->m_game->add_cards_to({ target_card }, pocket_type::player_character, origin, card_visibility::shown);
         
         origin->m_game->add_log("LOG_COPY_CHARACTER", origin, target_card);
@@ -87,7 +88,7 @@ namespace banggame {
         }
     };
 
-    void equip_vera_custer::on_enable(card_ptr origin_card, player_ptr origin) {
+    void equip_vera_custer::on_enable(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->add_listener<event_type::check_character_modifier>({origin_card, 0}, [=](player_ptr target, card_set &handlers) {
             if (origin == target && !handlers.contains(origin_card)
                 && !target->check_player_flags(player_flag::extra_turn)
@@ -100,7 +101,7 @@ namespace banggame {
         });
     }
 
-    void equip_vera_custer::on_disable(card_ptr origin_card, player_ptr origin) {
+    void equip_vera_custer::on_disable(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->remove_listeners(event_card_key{ origin_card, 0 });
     }
 

@@ -1,15 +1,20 @@
 #ifndef __MESSAGES_H__
 #define __MESSAGES_H__
 
-#include "game/game_options.h"
-
 #include "utils/enum_bitset.h"
 
 #include "image_pixels.h"
 
+#include "game_loader.h"
+
 namespace banggame {
     
     using id_type = unsigned int;
+
+    struct loaded_options {
+        std::shared_ptr<game_loader::game_module_handle> handle;
+        options_ptr options;
+    };
 
     namespace client_messages {
         
@@ -34,12 +39,12 @@ namespace banggame {
         struct lobby_make {
             std::string name;
             std::string password;
-            game_options options;
+            loaded_options options;
         };
 
         struct lobby_game_options {
             struct transparent{};
-            game_options options;
+            loaded_options options;
         };
 
         struct lobby_join {
@@ -66,6 +71,10 @@ namespace banggame {
             int user_id;
         };
 
+        struct game_replace_bot {
+            int user_id;
+        };
+
         struct game_action {
             struct transparent{};
             json::json_document action;
@@ -86,6 +95,7 @@ namespace banggame {
         client_messages::user_spectate,
         client_messages::game_start,
         client_messages::game_rejoin,
+        client_messages::game_replace_bot,
         client_messages::game_action
     >;
 
@@ -163,12 +173,12 @@ namespace banggame {
             int user_id;
             id_type lobby_id;
             std::string name;
-            game_options options;
+            json::raw_string options;
         };
 
         struct lobby_game_options {
             struct transparent{};
-            game_options options;
+            json::raw_string options;
         };
 
         struct lobby_removed {
@@ -203,7 +213,9 @@ namespace banggame {
             json::raw_string update;
         };
 
-        struct game_started {};
+        struct game_started {
+            int game_id;
+        };
     }
 
     using server_message = std::variant<

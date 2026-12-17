@@ -3,6 +3,7 @@
 #include "effects/base/can_play_card.h"
 
 #include "cards/game_events.h"
+#include "cards/game_enums.h"
 
 #include "game/game_table.h"
 
@@ -20,7 +21,13 @@ namespace banggame {
     }
 
     static void add_greygory_deck_characters(card_ptr origin_card, player_ptr origin, bool allow_expansions) {
-        card_list characters = sample_elements(get_possible_cards(origin_card, origin, allow_expansions), 2, origin->m_game->rng);
+        card_list characters = random_elements(get_possible_cards(origin_card, origin, allow_expansions), 2, origin->m_game->rng);
+
+        if (origin_card->flags.check(card_flag::copied)) {
+            for (card_ptr c : characters) {
+                c->flags.add(card_flag::copied);
+            }
+        }
 
         origin->m_game->add_cards_to(characters, pocket_type::player_character, origin, card_visibility::shown);
         for (card_ptr c : characters) {
@@ -44,7 +51,7 @@ namespace banggame {
         }
     };
 
-    void equip_greygory_deck::on_enable(card_ptr origin_card, player_ptr origin) {
+    void equip_greygory_deck::on_enable(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->add_listener<event_type::check_character_modifier>({origin_card, 1}, [=, allow_expansions=allow_expansions](player_ptr target, card_set &handlers) {
             if (origin == target && !handlers.contains(origin_card)
                 && get_possible_cards(origin_card, origin, allow_expansions)
@@ -61,7 +68,7 @@ namespace banggame {
         });
     }
     
-    void effect_greygory_deck::on_play(card_ptr origin_card, player_ptr origin) {
+    void effect_greygory_deck::on_play(card_ptr origin_card, player_ptr origin) const {
         size_t start_index = rn::find(origin->m_characters, origin_card) - origin->m_characters.begin() + 1;
         origin->remove_characters(start_index);
         add_greygory_deck_characters(origin_card, origin, allow_expansions);

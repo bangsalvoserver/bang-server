@@ -8,6 +8,7 @@
 #include "cards/filter_enums.h"
 
 #include "game/game_table.h"
+#include "game/bot_suggestion.h"
 
 namespace banggame {
 
@@ -41,11 +42,16 @@ namespace banggame {
             }
         }
 
-        prompt_string pick_prompt(card_ptr target_card) const override {
-            if (target->is_bot() && rn::all_of(target->m_game->m_selection, [](card_ptr c) { return c->has_tag(tag_type::strong); })) {
-                return "BOT_ALL_STRONG";
+        int evaluate_pick(card_ptr target_card) const override {
+            int score = 0;
+            for (card_ptr selection_card : target->m_game->m_selection) {
+                if (target_card == selection_card) {
+                    score += bot_suggestion::evaluate_draw_card(target, selection_card);
+                } else {
+                    score += bot_suggestion::evaluate_discard_card(target, selection_card);
+                }
             }
-            return selection_picker::pick_prompt(target_card);
+            return score;
         }
 
         void on_pick(card_ptr target_card) override {
@@ -71,7 +77,7 @@ namespace banggame {
         }
     };
 
-    void equip_map::on_enable(card_ptr origin_card, player_ptr origin) {
+    void equip_map::on_enable(card_ptr origin_card, player_ptr origin) const {
         origin->m_game->add_listener<event_type::on_turn_start>({origin_card, -5}, [=](player_ptr target) {
             if (origin == target) {
                 origin->m_game->queue_request<request_map>(origin_card, origin);

@@ -6,6 +6,7 @@
 
 #include "game/game_table.h"
 #include "game/prompts.h"
+#include "game/bot_suggestion.h"
 
 namespace banggame {
 
@@ -26,13 +27,15 @@ namespace banggame {
         }
     };
 
-    prompt_string effect_grizzly::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) {
-        MAYBE_RETURN(prompts::bot_check_target_enemy(origin, target, bot_suggestion::action_type::damage));
-        MAYBE_RETURN(prompts::prompt_target_immunity(origin_card, origin, target, flags));
-        return {};
+    prompt_string effect_grizzly::on_prompt(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) const {
+        return prompts::prompt_target_immunity(origin_card, origin, target, flags);
     }
 
-    void effect_grizzly::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) {
+    int effect_grizzly::evaluate(card_ptr origin_card, player_ptr origin, player_ptr target) const {
+        return bot_suggestion::evaluate_attack(origin, target);
+    }
+
+    void effect_grizzly::on_play(card_ptr origin_card, player_ptr origin, player_ptr target, effect_flags flags) const {
         bot_suggestion::signal_hostile_action(origin, target, flags);
 
         origin->m_game->add_log("LOG_PLAYED_CARD_ON", origin_card, origin, target);

@@ -33,7 +33,7 @@ namespace banggame {
     public:
         json::raw_string serialize_update(const game_update &update) const;
 
-        void handle_game_action(player_ptr origin, const json::json &value);
+        game_result<> handle_game_action(player_ptr origin, const json::json &value);
 
     public:
         player_ptr find_player_by_userid(int user_id) const; 

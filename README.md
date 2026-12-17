@@ -25,16 +25,15 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
 
 ### Prerequisites
 
-- Modern C++ compiler with C++23 support
-- Dependencies:
+- Modern C++ compiler with C++23 support (CI builds with GCC 14)
+- System dependencies (must be installed):
   - libuv
-  - uWebSockets
   - cxxopts
-  - rapidjson
+  - SQLite3
   - libpng
+- Vendored under `external/` (no installation needed): uWebSockets, rapidjson, reflect
 - Python 3 (for build/installation scripts)
   - [PyYAML](https://pyyaml.org/)
-  - [Pillow](https://python-pillow.org/)
 - [CMake](https://cmake.org/) (for building the project)
 
 ### Installation
@@ -45,13 +44,13 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
     cd bang-server
     ```
 
-2. Install the required C++ dependencies (refer to each library's documentation for installation).
+2. Install the required system dependencies (refer to each library's documentation for installation). On Debian/Ubuntu: `sudo apt install libcxxopts-dev libuv1-dev libsqlite3-dev libpng-dev`.
 
     - **Note:** [uWebSockets](https://github.com/uNetworking/uWebSockets) requires [libuv](https://github.com/libuv/libuv) to be installed on your system.
 
 3. Ensure Python 3 is installed, then install Python dependencies:
     ```sh
-    pip install pyyaml pillow
+    pip install pyyaml
     ```
 
 4. Build the server using CMake:
@@ -62,24 +61,30 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
     make
     ```
 
-   The resulting binary (e.g. `bang-server`) will be placed in the `build` directory.
+   The resulting binary (`bangserver`) will be placed in the `build` directory.
 
 ### Usage
 
 After building, you can run the server with the following command-line options:
 
 ```text
-Usage: bang-server [PORT] [OPTIONS]
+Usage: bangserver [PORT] [OPTIONS]
 
 Positional arguments:
   PORT                      Set the server port (default: 47654)
 
 Options:
   --cheats                  Enable cheats
+  -P, --no-ping             Disable pings
   -l, --logging <level>     Set logging verbosity (e.g., info, debug, warn, error)
   -r, --reuse-addr          Allow reusing the address/port (useful for quick restarts)
   -t, --tracking-db <file>  Path to the tracking database (SQLite file).  
                             This database tracks player count and lobby count over time.
+                            The database will be created automatically if missing.
+  --games-db <file>         Path to the games database (SQLite file).
+                            This database records the players, characters and per-player
+                            stats (bangs played, kills, etc.) of every finished game, and
+                            powers the GET /games/:id endpoint.
                             The database will be created automatically if missing.
   -h, --help                Print this help message and exit
 
@@ -92,16 +97,16 @@ TLS/SSL options (if built with SSL support):
 **Examples:**
 ```sh
 # Start the server with default options
-./bang-server
+./bangserver
 
 # Start on a custom port with increased logging
-./bang-server 12345 --logging debug
+./bangserver 12345 --logging debug
 
 # Start with tracking database and cheats enabled
-./bang-server --tracking-db tracking.sqlite --cheats
+./bangserver --tracking-db tracking.sqlite --cheats
 
 # Start with TLS/SSL enabled (if supported)
-./bang-server 12345 --secure --cert server.crt --key server.key
+./bangserver 12345 --secure --cert server.crt --key server.key
 ```
 
 ## Contributing
@@ -110,10 +115,10 @@ Contributions are welcome! Please open an issue or submit a pull request for any
 
 Consult the documentation:
 
-- [Module documentation - bang-server](docs/bang-server-module-documentation.md)
-- [Module documentation - bangweb (frontend)](docs/bangweb-frontend-documentation.md)
-- [Practical examples: how to create a new card in bang-server](docs/card-creation-examples.md)
-- [Practical example: adding an entire expansion](docs/adding-an-expansion.md)
+- [Module documentation - bang-server](https://github.com/bangsalvoserver/docs/blob/master/bang-server-module-documentation.md)
+- [Module documentation - bangweb (frontend)](https://github.com/bangsalvoserver/docs/blob/master/bangweb-frontend-documentation.md)
+- [Practical examples: how to create a new card in bang-server](https://github.com/bangsalvoserver/docs/blob/master/card-creation-examples.md)
+- [Practical example: adding an entire expansion](https://github.com/bangsalvoserver/docs/blob/master/adding-an-expansion.md)
 
 ## Community
 

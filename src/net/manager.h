@@ -3,7 +3,8 @@
 
 #include "lobby.h"
 #include "wsserver.h"
-#include "logging.h"
+
+#include "common/logging.h"
 
 #include <random>
 
@@ -13,7 +14,10 @@ struct server_options;
 
 class game_manager: public net::wsserver {
 public:
-    explicit game_manager(const server_options &options);
+    explicit game_manager(const server_options &options)
+        : m_options{options} {}
+
+    void init_manager();
 
     void stop();
     void tick();
@@ -48,6 +52,7 @@ private:
     void handle_message(client_messages::user_spectate &&msg, session_ptr session);
     void handle_message(client_messages::game_start &&msg, session_ptr session);
     void handle_message(client_messages::game_rejoin &&msg, session_ptr session);
+    void handle_message(client_messages::game_replace_bot &&msg, session_ptr session);
     void handle_message(client_messages::game_action &&msg, session_ptr session);
     
     void register_chat_commands(game_lobby &lobby);

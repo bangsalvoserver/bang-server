@@ -1,17 +1,36 @@
 #ifndef __GAME_H__
 #define __GAME_H__
 
-#include "game_table.h"
+#include <map>
 
-#include "net/game_interface.h"
+#include "game_table.h"
+#include "game_stats.h"
+
+#include "common/game_interface.h"
 
 namespace banggame {
 
     struct game : game_interface, game_table {
-        using game_table::game_table;
-    
+        // `options` is referenced, not copied: it must outlive the game
+        game(lobby_interface &lobby, const game_options &options)
+            : game_table(options)
+            , m_lobby{lobby} {}
+
+        lobby_interface &m_lobby;
+        game_tracking m_tracking;
+
+        game_report get_game_report() const override {
+            return m_tracking.get_game_report(this, m_lobby);
+        }
+
         void tick() override {
-            game_table::tick();
+            try {
+                game_table::tick();
+            } catch (const game_error &e) {
+                m_lobby.invalidate_game("GAME_ERROR", e.what());
+            } catch (const std::exception &e) {
+                m_lobby.invalidate_game("UNKNOWN_ERROR", e.what());
+            }
         }
         
         void get_pending_updates(std::span<const int> user_ids, consumer_callback<int, update_content> callback) override;
@@ -20,16 +39,16 @@ namespace banggame {
 
         bool contains_user(int user_id) const override;
 
-        void handle_game_action(int user_id, const json::json &action) override;
+        game_result<> handle_game_action(int user_id, const json::json &action) override;
 
-        void rejoin_user(int old_user_id, int new_user_id) override;
+        game_result<> rejoin_user(int old_user_id, int new_user_id) override;
         void start_game(std::span<int> user_ids) override;
 
         bool is_game_over() const override {
             return game_table::is_game_over();
         }
 
-        void get_game_commands(bool enable_cheats, consumer_callback<chat_command> callback) const override;
+        void get_game_commands(bool enable_cheats, consumer_callback<game_command_info> callback) const override;
 
         ticks get_total_update_time() const override;
         void send_request_update() override;
@@ -37,7 +56,7 @@ namespace banggame {
             clear_request_status();
         }
         request_state send_request_status_ready() override;
-        request_state request_bot_play(bool instant) override;
+        request_state request_bot_play(player_ptr origin, bool instant) override;
     };
 
 }
