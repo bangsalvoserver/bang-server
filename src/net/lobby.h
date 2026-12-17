@@ -171,8 +171,8 @@ struct game_user {
 
 struct lobby_bot {
     int user_id;
-    std::string_view username;
-    image_pixels_hash propic;
+    std::string username;
+    image_registry::registered_image propic;
 
     server_messages::lobby_user_update make_user_update() const;
 };

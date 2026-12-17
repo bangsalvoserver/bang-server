@@ -34,7 +34,6 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
 - Vendored under `external/` (no installation needed): uWebSockets, rapidjson, reflect
 - Python 3 (for build/installation scripts)
   - [PyYAML](https://pyyaml.org/)
-  - [Pillow](https://python-pillow.org/)
 - [CMake](https://cmake.org/) (for building the project)
 
 ### Installation
@@ -51,7 +50,7 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
 
 3. Ensure Python 3 is installed, then install Python dependencies:
     ```sh
-    pip install pyyaml pillow
+    pip install pyyaml
     ```
 
 4. Build the server using CMake:

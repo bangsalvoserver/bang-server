@@ -65,10 +65,12 @@ namespace banggame {
 
         image_pixels scale_to(uint32_t new_size) &&;
 
-        friend image_pixels image_from_png_data_url(std::string_view data_url);
+        friend image_pixels image_from_png_data(byte_slice png_data);
     };
 
     byte_vector image_to_png(image_pixels_view image);
+
+    image_pixels image_from_png_data(byte_slice png_data);
 
     image_pixels image_from_png_data_url(std::string_view data_url);
 }

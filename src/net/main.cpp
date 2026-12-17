@@ -49,6 +49,7 @@ int main(int argc, char **argv) {
         ("port",        "",                 cxxopts::value(port))
         ("cheats",      "Enable Cheats",    cxxopts::value(serv_options.enable_cheats))
         ("P,no-ping",   "Disable Pings",    cxxopts::value(serv_options.disable_pings))
+        ("bot-info-path", "Bot Info Path", cxxopts::value(serv_options.bot_info_path))
         ("l,logging",   "Logging Level",    cxxopts::value(logging_level))
         ("r,reuse-addr","Reuse Address",    cxxopts::value(reuse_addr))
         ("t,tracking-db","Tracking Database File", cxxopts::value(tracking_file))
@@ -103,6 +104,13 @@ int main(int argc, char **argv) {
     }
 
     banggame::game_manager server{serv_options};
+
+    try {
+        server.init_manager();
+    } catch (const std::exception &error) {
+        std::println(stderr, "Could not initialize game manager: {}", error.what());
+        return 1;
+    }
 
 #ifndef LIBUS_NO_SSL
     if (enable_tls) {

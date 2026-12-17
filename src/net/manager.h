@@ -14,7 +14,10 @@ struct server_options;
 
 class game_manager: public net::wsserver {
 public:
-    explicit game_manager(const server_options &options);
+    explicit game_manager(const server_options &options)
+        : m_options{options} {}
+
+    void init_manager();
 
     void stop();
     void tick();
