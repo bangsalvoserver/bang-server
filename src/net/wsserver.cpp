@@ -1,6 +1,7 @@
 #include "wsserver.h"
 
 #include "tracking.h"
+#include "game_loader.h"
 #include "game_stats_db.h"
 #include "image_registry.h"
 
@@ -145,7 +146,7 @@ namespace net {
                 }
             })
             .get("/cards/:deck", [this](auto *res, auto *req) {
-                std::string cards = banggame::get_card_deck_json(req->getParameter("deck"));
+                std::string cards = game_loader::get_game_module_handle()->api().get_card_deck_json(req->getParameter("deck"));
                 if (!cards.empty()) {
                     res->writeHeader("Access-Control-Allow-Origin","*");
                     res->writeHeader("Content-Type", "application/json");

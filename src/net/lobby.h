@@ -178,11 +178,12 @@ struct lobby_bot {
 };
 
 struct game_lobby : lobby_interface {
-    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, options_ptr options)
+    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, loaded_options options)
         : m_mgr{mgr}
         , lobby_id{lobby_id}
         , name{crop_lobby_name(name)}
-        , options{std::move(options)} {}
+        , current_handle{std::move(options.handle)}
+        , options{std::move(options.options)} {}
 
     game_manager *m_mgr;
 
@@ -190,6 +191,7 @@ struct game_lobby : lobby_interface {
     int game_id = 0;
 
     std::string name;
+    std::shared_ptr<game_loader::game_module_handle> current_handle;
     options_ptr options;
 
     std::string password;
@@ -208,6 +210,8 @@ struct game_lobby : lobby_interface {
     std::unique_ptr<banggame::game_interface> m_game;
 
     std::vector<lobby_command> m_commands;
+
+    void update_current_handle();
 
     auto connected_users(this auto &&self) {
         return std::forward_like<decltype(self)>(self.users) | rv::remove_if(&game_user::is_disconnected);

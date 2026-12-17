@@ -264,7 +264,8 @@ void game_manager::handle_message(client_messages::lobby_game_options &&args, se
         throw lobby_error("ERROR_LOBBY_NOT_WAITING");
     }
 
-    lobby.options = std::move(args.options);
+    lobby.options = std::move(args.options.options);
+    lobby.current_handle = std::move(args.options.handle);
     
     server_messages::lobby_game_options out_message{ lobby.options->serialize() };
     for (const game_user &user : lobby.connected_users()) {
@@ -493,6 +494,8 @@ void game_manager::handle_message(client_messages::lobby_return &&args, session_
     lobby.bots.clear();
     lobby.m_game.reset();
 
+    lobby.update_current_handle();
+
     std::erase_if(lobby.m_commands, [](const lobby_command &command) {
         return command.permissions.check(command_permissions::lobby_in_game);
     });
@@ -558,7 +561,9 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     lobby.broadcast_message(server_messages::game_started{ lobby.game_id });
 
     auto guard = logging::push_context(std::format("game {}", lobby.name));
-    lobby.m_game = create_game(lobby, *lobby.options);
+
+    lobby.update_current_handle();
+    lobby.m_game = lobby.current_handle->api().create_game(lobby, *lobby.options);
 
     lobby.m_game->get_game_commands(m_options.enable_cheats, [&](const game_command_info &info) {
         lobby.add_command(chat_command{ info.name, info.description, chat_command::raw_args,

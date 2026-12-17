@@ -59,22 +59,26 @@ namespace banggame {
 
     }
 
-    options_ptr deserialize_options(const json::json &value) {
-        return std::make_unique<game_options_impl>(game_options::deserialize_json(value));
-    }
+    extern "C" game_module_api get_game_module_api() {
+        return {
+            .deserialize_options = [](const json::json &value) -> options_ptr {
+                return std::make_unique<game_options_impl>(game_options::deserialize_json(value));
+            },
 
-    std::unique_ptr<game_interface> create_game(lobby_interface &lobby, const game_options_interface &options) {
-        return std::make_unique<game>(lobby, static_cast<const game_options_impl &>(options).value());
-    }
+            .create_game = [](lobby_interface &lobby, const game_options_interface &options) -> std::unique_ptr<game_interface> {
+                return std::make_unique<game>(lobby, static_cast<const game_options_impl &>(options).value());
+            },
 
-    std::string get_card_deck_json(std::string_view deck_name) {
-        if (auto deck = enums::from_string<card_deck_type>(deck_name)) {
-            auto cards = get_card_deck(*deck);
-            if (!cards.empty()) {
-                return json::to_string(cards);
+            .get_card_deck_json = [](std::string_view deck_name) -> std::string {
+                if (auto deck = enums::from_string<card_deck_type>(deck_name)) {
+                    auto cards = get_card_deck(*deck);
+                    if (!cards.empty()) {
+                        return json::to_string(cards);
+                    }
+                }
+                return {};
             }
-        }
-        return {};
+        };
     }
 
 }

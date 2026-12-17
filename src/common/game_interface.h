@@ -65,25 +65,15 @@ namespace banggame {
         virtual game_report get_game_report() const = 0;
     };
 
-    // Entry points of the game module (implemented in game/game_module.cpp).
-    // When the game becomes a shared library these are the symbols the host looks up.
+    struct game_module_api {
 
-    options_ptr deserialize_options(const json::json &value);
+        options_ptr (*deserialize_options)(const json::json &value);
 
-    std::unique_ptr<game_interface> create_game(lobby_interface &lobby, const game_options_interface &options);
+        std::unique_ptr<game_interface> (*create_game)(lobby_interface &lobby, const game_options_interface &options);
 
-    // cards of a deck already serialized as JSON, empty string if the deck does not exist
-    std::string get_card_deck_json(std::string_view deck);
+        // cards of a deck already serialized as JSON, empty string if the deck does not exist
+        std::string (*get_card_deck_json)(std::string_view deck);
 
-}
-
-namespace json {
-
-    template<typename Context>
-    struct deserializer<banggame::options_ptr, Context> {
-        static banggame::options_ptr read(const json &value, const Context &) {
-            return banggame::deserialize_options(value);
-        }
     };
 
 }

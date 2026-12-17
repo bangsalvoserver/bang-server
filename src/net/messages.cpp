@@ -1,8 +1,16 @@
 #include "messages.h"
 
-#include "cards/vtables.h"
+namespace json {
 
-#include "common/game_interface.h"
+    template<typename Context>
+    struct deserializer<banggame::loaded_options, Context> {
+        static banggame::loaded_options read(const json &value, const Context &) {
+            auto handle = game_loader::get_game_module_handle();
+            return { handle, handle->api().deserialize_options(value) };
+        }
+    };
+
+}
 
 namespace banggame {
     

@@ -1,15 +1,20 @@
 #ifndef __MESSAGES_H__
 #define __MESSAGES_H__
 
-#include "common/game_interface_types.h"
-
 #include "utils/enum_bitset.h"
 
 #include "image_pixels.h"
 
+#include "game_loader.h"
+
 namespace banggame {
     
     using id_type = unsigned int;
+
+    struct loaded_options {
+        std::shared_ptr<game_loader::game_module_handle> handle;
+        options_ptr options;
+    };
 
     namespace client_messages {
         
@@ -34,12 +39,12 @@ namespace banggame {
         struct lobby_make {
             std::string name;
             std::string password;
-            options_ptr options;
+            loaded_options options;
         };
 
         struct lobby_game_options {
             struct transparent{};
-            options_ptr options;
+            loaded_options options;
         };
 
         struct lobby_join {

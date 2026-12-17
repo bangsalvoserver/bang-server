@@ -42,6 +42,18 @@ namespace banggame {
         };
     }
 
+    void game_lobby::update_current_handle() {
+        auto handle = game_loader::get_game_module_handle();
+        if (handle != current_handle) {
+            json::json_document doc;
+            std::string str = options->serialize();
+            doc.Parse(str.data(), str.size());
+
+            options = handle->api().deserialize_options(doc);
+            current_handle = std::move(handle);
+        }
+    }
+
     game_user &game_lobby::find_user(int user_id) {
         return users[user_id - 1];
     }

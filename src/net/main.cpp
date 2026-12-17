@@ -9,6 +9,7 @@
 #include "tracking.h"
 #include "game_stats_db.h"
 #include "server_options.h"
+#include "game_loader.h"
 
 std::stop_source g_stop;
 
@@ -16,6 +17,10 @@ void handle_stop(int signal = 0) {
     if (g_stop.stop_possible()) {
         g_stop.request_stop();
     }
+}
+
+void handle_reload(int signal = 0) {
+    game_loader::reload_game_module_handle();
 }
 
 int main(int argc, char **argv) {
@@ -27,6 +32,7 @@ int main(int argc, char **argv) {
     std::string logging_level;
 
     std::string tracking_file;
+    std::string games_lib_path;
     std::string games_db_file;
 
     bool display_help = false;
@@ -46,6 +52,7 @@ int main(int argc, char **argv) {
         ("l,logging",   "Logging Level",    cxxopts::value(logging_level))
         ("r,reuse-addr","Reuse Address",    cxxopts::value(reuse_addr))
         ("t,tracking-db","Tracking Database File", cxxopts::value(tracking_file))
+        ("game-libs-path", "Game Library Path", cxxopts::value(games_lib_path))
         ("games-db",    "Games Database File", cxxopts::value(games_db_file))
 #ifndef LIBUS_NO_SSL
         ("s,secure",    "Enable TLS",       cxxopts::value(enable_tls))
@@ -86,6 +93,15 @@ int main(int argc, char **argv) {
         game_stats::init_stats(games_db_file);
     }
 
+    auto path = games_lib_path.empty() ? std::filesystem::path(argv[0]).parent_path() : std::filesystem::path(games_lib_path);
+
+    try {
+        game_loader::initialize_game_loader(path);
+    } catch (const std::exception &error) {
+        std::println(stderr, "Could not initialize game loader: {}", error.what());
+        return 1;
+    }
+
     banggame::game_manager server{serv_options};
 
 #ifndef LIBUS_NO_SSL
@@ -118,6 +134,7 @@ int main(int argc, char **argv) {
 
     std::signal(SIGTERM, handle_stop);
     std::signal(SIGINT, handle_stop);
+    std::signal(SIGUSR1, handle_reload);
     
     tracking::track_zero();
     try {

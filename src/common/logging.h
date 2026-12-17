@@ -18,6 +18,9 @@ namespace logging {
         off
     };
 
+    extern "C" bool check_logging_level(level local_level);
+    extern "C" void do_log(level local_level, std::string_view message);
+
     class log_function {
     public:
         constexpr log_function(level local_level): local_level{local_level} {
@@ -28,26 +31,19 @@ namespace logging {
 
         template<typename ... Ts>
         void operator()(std::format_string<Ts ...> fmt, Ts && ... args) const {
-            if (check_logging_level()) {
-                do_log(std::format(fmt, std::forward<Ts>(args) ...));
+            if (check_logging_level(local_level)) {
+                do_log(local_level, std::format(fmt, std::forward<Ts>(args) ...));
             }
         }
 
         void operator()(std::string_view message) const {
-            if (check_logging_level()) {
-                do_log(message);
+            if (check_logging_level(local_level)) {
+                do_log(local_level, message);
             }
         }
 
     private:
         level local_level;
-        static level global_level;
-
-        bool check_logging_level() const {
-            return enums::indexof(global_level) <= enums::indexof(local_level);
-        }
-
-        void do_log(std::string_view message) const;
 
         friend void set_logging_level(level global_level);
     };

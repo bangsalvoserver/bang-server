@@ -57,7 +57,8 @@ target_link_libraries(serverlibs INTERFACE PNG::PNG)
 
 # banggame library
 
-add_library(banggame STATIC "")
+add_library(banggame MODULE "")
+set_target_properties(banggame PROPERTIES POSITION_INDEPENDENT_CODE ON OUTPUT_NAME "banggame")
 
 target_include_directories(banggame PRIVATE src)
 target_link_libraries(banggame PRIVATE banglibs)
@@ -67,6 +68,11 @@ target_link_libraries(banggame PRIVATE banglibs)
 add_executable(bangserver "")
 
 target_include_directories(bangserver PRIVATE src)
-target_link_libraries(bangserver PRIVATE serverlibs banglibs banggame)
+target_link_libraries(bangserver PRIVATE serverlibs banglibs ${CMAKE_DL_LIBS})
+
+target_link_options(bangserver PRIVATE
+    "LINKER:--export-dynamic-symbol=check_logging_level"
+    "LINKER:--export-dynamic-symbol=do_log"
+)
 
 add_subdirectory(src)
