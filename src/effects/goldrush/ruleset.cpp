@@ -40,6 +40,16 @@ namespace banggame {
         if (ctx.contains<contexts::repeat_card>()) return 0;
         return target_card->get_tag_value(tag_type::buy_cost).value_or(0) - ctx.contains<contexts::discount>();
     }
+
+    static void pay_gold_and_update_shop(player_ptr origin, card_ptr origin_card, const effect_context &ctx) {
+        if (ctx.get<contexts::forced_play>() != origin_card) {
+            origin->add_gold(-get_card_cost(origin_card, ctx));
+            
+            origin->m_game->queue_action([=]{
+                draw_shop_card(origin->m_game);
+            }, -1);
+        }
+    }
     
     void ruleset_goldrush::on_apply(game_ptr game) const {
         game->add_listener<event_type::on_game_setup>({nullptr, 2}, [](player_ptr origin){
@@ -50,11 +60,8 @@ namespace banggame {
         });
 
         game->add_listener<event_type::check_play_card>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) -> game_string {
-            if (!origin->m_game->pending_requests()) {
-                if (card_ptr card_choice = ctx.get<contexts::card_choice>()) {
-                    origin_card = card_choice;
-                }
-                if (origin_card->pocket == pocket_type::shop_selection && origin->get_gold() < get_card_cost(origin_card, ctx)) {
+            if (origin_card->pocket == pocket_type::shop_selection && ctx.get<contexts::forced_play>() != origin_card) {
+                if (origin->get_gold() < get_card_cost(origin_card, ctx)) {
                     return "ERROR_NOT_ENOUGH_GOLD";
                 }
             }
@@ -69,22 +76,14 @@ namespace banggame {
 
         game->add_listener<event_type::on_auto_discard>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) { 
             if (origin_card->pocket == pocket_type::shop_selection) {
+                pay_gold_and_update_shop(origin, origin_card, ctx);
                 origin_card->move_to(pocket_type::shop_deck, nullptr, card_visibility::shown, false, pocket_position::begin);
             }
         });
 
         game->add_listener<event_type::on_play_card>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) {
-            if (!origin->m_game->pending_requests()) {
-                if (card_ptr card_choice = ctx.get<contexts::card_choice>()) {
-                    origin_card = card_choice;
-                }
-                if (origin_card->pocket == pocket_type::shop_selection) {
-                    origin->add_gold(-get_card_cost(origin_card, ctx));
-                    
-                    origin->m_game->queue_action([=]{
-                        draw_shop_card(origin->m_game);
-                    }, -1);
-                }
+            if (origin_card->pocket == pocket_type::shop_selection && origin_card->is_black()) {
+                pay_gold_and_update_shop(origin, origin_card, ctx);
             }
         });
 
