@@ -19,7 +19,7 @@ namespace banggame {
     }
 
     void game_session::set_propic(image_pixels new_propic) {
-        propic.reset(std::move(new_propic).scale_to(bot_info.propic_size));
+        propic.reset(std::move(new_propic).scale_to(get_bot_info()->propic_size));
     }
 
     server_messages::lobby_user_update game_user::make_user_update() const {
@@ -37,7 +37,7 @@ namespace banggame {
     server_messages::lobby_user_update lobby_bot::make_user_update() const {
         return {
             .user_id = user_id,
-            .username = std::format("BOT {}", username),
+            .username = username.empty() ? "BOT" : std::format("BOT {}", username),
             .propic = propic
         };
     }
@@ -112,8 +112,14 @@ namespace banggame {
 
     template<rn::forward_range R, typename Proj, typename Rng>
     decltype(auto) random_least_used(R &&values, const std::vector<lobby_bot> &bots, Proj proj, Rng &rng) {
+        using result_type = rn::range_value_t<R>;
+
         auto use_count = [&](const auto &value) {
-            return rn::count(bots, value, proj);
+            size_t count = 0;
+            for (const auto &bot : bots) {
+                if (std::invoke(proj, bot) == value) ++count;
+            }
+            return count;
         };
         auto min_count = rn::min(values | rv::transform(use_count));
 
@@ -125,13 +131,18 @@ namespace banggame {
     int game_lobby::add_bot() {
         int bot_id = (bots.empty() ? 0 : bots.back().user_id) - 1;
 
-        std::string_view bot_name = random_least_used(bot_info.names, bots, &lobby_bot::username, m_mgr->session_rng);
+        std::shared_ptr<const bot_info_t> bot_info = get_bot_info();
 
-        image_pixels_hash bot_propic = random_least_used(bot_info.propics
-            | rv::transform([](image_pixels_hash image) { return image; }),
-            bots, &lobby_bot::propic, m_mgr->session_rng);
+        std::string bot_name = bot_info->names.empty() ? std::string{}
+            : random_least_used(bot_info->names, bots, &lobby_bot::username, m_mgr->session_rng);
 
-        auto &bot = bots.emplace_back(bot_id, bot_name, bot_propic);
+        image_pixels_view bot_propic = bot_info->propics.empty() ? image_pixels_view{}
+            : random_least_used(
+                bot_info->propics | rv::transform([](const image_pixels &image) { return image_pixels_view(image); }),
+                bots, [](const lobby_bot &bot) { return image_pixels_hash(bot.propic); }, m_mgr->session_rng
+            );
+
+        auto &bot = bots.emplace_back(bot_id, std::move(bot_name), bot_propic);
         broadcast_message(bot.make_user_update());
         return bot_id;
     }

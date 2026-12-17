@@ -101,13 +101,7 @@ namespace banggame {
     
     static constexpr uint32_t max_image_dimension = 4096;
 
-    image_pixels image_from_png_data_url(std::string_view data_url) {
-        static constexpr std::string_view prefix = "data:image/png;base64,";
-        if (!data_url.starts_with(prefix)) {
-            throw png_error("Invalid data URL format");
-        }
-        byte_vector png_data = base64::base64_decode(data_url.substr(prefix.size()));
-
+    image_pixels image_from_png_data(byte_slice png_data) {
         // Initialize libpng structures
         png_image image{};
         image.version = PNG_IMAGE_VERSION;
@@ -134,6 +128,16 @@ namespace banggame {
         }
 
         return result;
+    }
+
+    image_pixels image_from_png_data_url(std::string_view data_url) {
+        static constexpr std::string_view prefix = "data:image/png;base64,";
+        if (!data_url.starts_with(prefix)) {
+            throw png_error("Invalid data URL format");
+        }
+        byte_vector png_data = base64::base64_decode(data_url.substr(prefix.size()));
+
+        return image_from_png_data(png_data);
     }
 
 }

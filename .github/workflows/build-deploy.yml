@@ -31,7 +31,7 @@ jobs:
         sudo apt-get -y update
         sudo apt-get -y install gcc-${{env.GCC_VERSION}} g++-${{env.GCC_VERSION}} cmake ninja-build
         sudo apt-get -y install libcxxopts-dev libuv1-dev libsqlite3-dev libpng-dev
-        sudo apt-get -y install python3-yaml python3-pillow
+        sudo apt-get -y install python3-yaml
 
     - name: Configure CMake
       shell: bash

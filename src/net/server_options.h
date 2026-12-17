@@ -6,6 +6,8 @@
 namespace banggame {
     
     struct server_options {
+        std::string bot_info_path;
+
         bool disable_pings = false;
         bool enable_cheats = false;
         int max_session_id_count = 10;

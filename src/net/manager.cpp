@@ -37,11 +37,13 @@ void game_manager::on_message(client_handle client, std::string_view msg) {
     }
 }
 
-game_manager::game_manager(const server_options &options)
-    : m_options{options}
-{
+void game_manager::init_manager() {
     std::random_device rd;
     session_rng.seed(rd());
+
+    if (!m_options.bot_info_path.empty()) {
+        initialize_bot_info(m_options.bot_info_path);
+    }
 }
 
 void game_manager::stop() {

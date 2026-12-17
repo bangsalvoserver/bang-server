@@ -7,15 +7,21 @@
 
 #include "image_registry.h"
 
+#include <filesystem>
+
 namespace banggame {
 
+    static constexpr uint32_t default_propic_size = 512;
+
     struct bot_info_t {
-        uint32_t propic_size;
-        std::span<const std::string_view> names;
-        std::span<const image_registry::registered_image> propics;
+        uint32_t propic_size = default_propic_size;
+        std::vector<std::string> names;
+        std::vector<image_pixels> propics;
     };
 
-    extern const bot_info_t bot_info;
+    void initialize_bot_info(const std::filesystem::path &path);
+
+    std::shared_ptr<const bot_info_t> get_bot_info();
 
 }
 
