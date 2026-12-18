@@ -5,7 +5,7 @@
 
 #include "cards/game_string.h"
 
-#include "common/options.h"
+#include "common/tickrate.h"
 
 namespace banggame {
 

@@ -54,10 +54,10 @@ if __name__ == '__main__':
         sys.exit(1)
 
     with open(sys.argv[1], 'r', encoding='utf8') as file:
-        bot_info = parse_file(yaml.safe_load(file)['settings'])
+        bot_settings = parse_file(yaml.safe_load(file)['settings'])
     
     if sys.argv[2] == '-':
-        print_cpp_file(bot_info, include_filenames=INCLUDE_FILENAMES, file=sys.stdout)
+        print_cpp_file(bot_settings, include_filenames=INCLUDE_FILENAMES, file=sys.stdout)
     else:
         with open(sys.argv[2], 'w', encoding='utf8') as file:
-            print_cpp_file(bot_info, include_filenames=INCLUDE_FILENAMES, file=file)
+            print_cpp_file(bot_settings, include_filenames=INCLUDE_FILENAMES, file=file)

@@ -7,7 +7,7 @@
 namespace logging {
     std::mutex lock;
 
-    static level global_level = level::status;
+    static level global_level = default_level;
 
     extern "C" bool check_logging_level(level local_level) {
         return enums::indexof(global_level) <= enums::indexof(local_level);

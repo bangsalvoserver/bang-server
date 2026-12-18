@@ -53,6 +53,10 @@ namespace banggame::image_registry {
             return *this;
         }
 
+        bool operator == (const registered_image &other) const {
+            return m_hash == other.m_hash;
+        }
+
         void reset(image_pixels_view image) {
             image_pixels_hash hash{image};
             if (m_hash != hash) {
