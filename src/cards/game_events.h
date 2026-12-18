@@ -37,13 +37,13 @@ namespace banggame::event_type {
         int ncards;
     };
 
-    struct on_play_card {
+    struct on_start_play {
         player_ptr origin;
         card_ptr origin_card;
         const effect_context &ctx;
     };
 
-    struct on_auto_discard {
+    struct on_play_card {
         player_ptr origin;
         card_ptr origin_card;
         const effect_context &ctx;

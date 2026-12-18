@@ -44,7 +44,7 @@ namespace banggame {
             return nullptr;
         });
 
-        origin->m_game->add_listener<event_type::on_play_card>(origin_card, [=](player_ptr e_origin, card_ptr e_origin_card, const effect_context &ctx) {
+        origin->m_game->add_listener<event_type::on_start_play>(origin_card, [=](player_ptr e_origin, card_ptr e_origin_card, const effect_context &ctx) {
             if (origin == e_origin) {
                 if (ctx.contains<contexts::modifier_card>(origin_card)) {
                     *last_played = nullptr;
