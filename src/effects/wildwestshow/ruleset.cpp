@@ -35,7 +35,7 @@ namespace banggame {
             origin->m_game->remove_listeners(key);
         });
 
-        game->add_listener<event_type::on_play_card>(nullptr, [=](player_ptr origin, card_ptr origin_card, const effect_context &ctx) {
+        game->add_listener<event_type::on_start_play>(nullptr, [=](player_ptr origin, card_ptr origin_card, const effect_context &ctx) {
             if (origin == origin->m_game->m_playing) {
                 if (int count = count_played_cards(origin_card, ctx)) {
                     origin->m_game->add_listener<event_type::get_count_played_cards>(key, [=](player_ptr e_origin, int &value) {

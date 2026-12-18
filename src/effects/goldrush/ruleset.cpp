@@ -3,7 +3,6 @@
 #include "effects/base/damage.h"
 #include "effects/base/death.h"
 #include "effects/base/requests.h"
-#include "effects/base/card_choice.h"
 
 #include "cards/game_events.h"
 #include "cards/game_enums.h"
@@ -37,8 +36,7 @@ namespace banggame {
     }
 
     static int get_card_cost(card_ptr target_card, const effect_context &ctx) {
-        if (ctx.contains<contexts::repeat_card>()) return 0;
-        return target_card->get_tag_value(tag_type::buy_cost).value_or(0) - ctx.contains<contexts::discount>();
+        return target_card->get_tag_value(tag_type::buy_cost).value_or(0) - ctx.count<contexts::discount>();
     }
     
     void ruleset_goldrush::on_apply(game_ptr game) const {
@@ -50,11 +48,8 @@ namespace banggame {
         });
 
         game->add_listener<event_type::check_play_card>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) -> game_string {
-            if (!origin->m_game->pending_requests()) {
-                if (card_ptr card_choice = ctx.get<contexts::card_choice>()) {
-                    origin_card = card_choice;
-                }
-                if (origin_card->pocket == pocket_type::shop_selection && origin->get_gold() < get_card_cost(origin_card, ctx)) {
+            if (origin_card->pocket == pocket_type::shop_selection && origin_card != ctx.get<contexts::repeat_card>()) {
+                if (origin_card != ctx.get<contexts::forced_play>() && origin->get_gold() < get_card_cost(origin_card, ctx)) {
                     return "ERROR_NOT_ENOUGH_GOLD";
                 }
             }
@@ -67,23 +62,18 @@ namespace banggame {
             }
         });
 
-        game->add_listener<event_type::on_auto_discard>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) { 
-            if (origin_card->pocket == pocket_type::shop_selection) {
-                origin_card->move_to(pocket_type::shop_deck, nullptr, card_visibility::shown, false, pocket_position::begin);
-            }
-        });
-
-        game->add_listener<event_type::on_play_card>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) {
-            if (!origin->m_game->pending_requests()) {
-                if (card_ptr card_choice = ctx.get<contexts::card_choice>()) {
-                    origin_card = card_choice;
-                }
-                if (origin_card->pocket == pocket_type::shop_selection) {
+        game->add_listener<event_type::on_play_card>(nullptr, [](player_ptr origin, card_ptr origin_card, const effect_context &ctx) { 
+            if (origin_card->pocket == pocket_type::shop_selection && origin_card != ctx.get<contexts::repeat_card>()) {
+                if (origin_card != ctx.get<contexts::forced_play>()) {
                     origin->add_gold(-get_card_cost(origin_card, ctx));
                     
                     origin->m_game->queue_action([=]{
                         draw_shop_card(origin->m_game);
                     }, -1);
+                }
+                
+                if (!origin_card->is_black()) {
+                    origin_card->move_to(pocket_type::shop_deck, nullptr, card_visibility::shown, false, pocket_position::begin);
                 }
             }
         });

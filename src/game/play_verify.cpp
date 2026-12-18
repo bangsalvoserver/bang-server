@@ -251,27 +251,21 @@ namespace banggame {
     }
 
     static void apply_target_list(player_ptr origin, card_ptr origin_card, effect_list_type type, const target_list &targets, const effect_context &ctx) {
-        log_played_card(origin_card, origin, type, ctx);
+        if (type != effect_list_type::equip_effects) {
+            log_played_card(origin_card, origin, type, ctx);
 
-        if (!ctx.contains<contexts::auto_discarded>(origin_card)) {
-            if (origin_card->pocket == pocket_type::player_hand) {
+            if (origin_card->pocket == pocket_type::player_hand && !ctx.contains<contexts::auto_discarded>(origin_card)) {
                 origin->discard_used_card(origin_card);
-            } else {
-                origin->m_game->call_event(event_type::on_auto_discard{ origin, origin_card, ctx });
             }
         }
+        
+        origin->m_game->call_event(event_type::on_play_card{ origin, origin_card, ctx });
 
         for (const auto &[target, effect] : rv::zip(targets, origin_card->get_effect_list(type))) {
             effect.on_play(origin_card, origin, target, ctx);
         }
-    }
 
-    static void apply_equip(player_ptr origin, card_ptr origin_card, const target_list &targets, const effect_context &ctx) {
-        for (const auto &[target, effect] : rv::zip(targets, origin_card->equip_effects)) {
-            effect.on_play(origin_card, origin, target, ctx);
-        }
-
-        if (!ctx.contains<contexts::equip_target>()) {
+        if (type == effect_list_type::equip_effects && !ctx.contains<contexts::equip_target>()) {
             effect_equip_on{}.on_play(origin_card, origin, origin, ctx);
         }
     }
@@ -292,17 +286,13 @@ namespace banggame {
 
         origin->m_game->clear_request_status();
 
-        origin->m_game->call_event(event_type::on_play_card{ origin, args.card, ctx });
+        origin->m_game->call_event(event_type::on_start_play{ origin, args.card, ctx });
 
         for (const auto &[mod_card, mod_key, mod_targets] : args.modifiers) {
             apply_target_list(origin, mod_card, mod_key, mod_targets, ctx);
         }
 
-        if (args.effect_list == effect_list_type::equip_effects) {
-            apply_equip(origin, args.card, args.targets, ctx);
-        } else {
-            apply_target_list(origin, args.card, args.effect_list, args.targets, ctx);
-        }
+        apply_target_list(origin, args.card, args.effect_list, args.targets, ctx);
 
         return play_verify_results::ok{};
     }
