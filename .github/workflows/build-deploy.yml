@@ -11,16 +11,24 @@ on:
         type: boolean
         required: false
         default: false
+      only-game-lib-update:
+        description: Update only the game library
+        type: boolean
+        required: false
+        default: false
 
-env:
-  BUILD_TYPE: Release
-  BUILD_PARALLEL_JOBS: 6
-  GCC_VERSION: 14
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    env:
+      BUILD_TYPE: Release
+      BUILD_PARALLEL_JOBS: 6
+      GCC_VERSION: 14
 
     steps:
     - uses: actions/checkout@v4
@@ -58,17 +66,8 @@ jobs:
   
   deploy:
     if: ${{ ! inputs.skip-deploy }}
-    runs-on: self-hosted
     needs: build
-    timeout-minutes: 10
-
-    steps:
-    - name: Download Server Artifact
-      uses: actions/download-artifact@v4
-      id: download
-      with:
-        name: bangserver
-    
-    - name: Run Deploy Script
-      shell: bash
-      run: ${{ vars.DEPLOY_SCRIPT_PATH }} ${{ steps.download.outputs.download-path }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      artifact-run-id: ${{ github.run_id }}
+      only-game-lib-update: ${{ inputs.only-game-lib-update || false }}
