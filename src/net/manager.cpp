@@ -247,7 +247,7 @@ void game_manager::handle_message(client_messages::lobby_make &&args, session_pt
     game_lobby &lobby = m_lobbies.try_emplace(lobby_id, this, lobby_id, args.name, std::move(args.options)).first->second;
     tracking::track_lobby_count(m_lobbies.size());
 
-    register_chat_commands(lobby);
+    lobby.register_chat_commands();
 
     game_user &user = lobby.add_user(session).first;
     user.flags.add(game_user_flag::lobby_owner);
@@ -443,12 +443,12 @@ void game_manager::handle_message(client_messages::lobby_chat &&args, session_pt
             
             size_t space_pos = message.find_first_of(" \t");
             auto cmd_name = std::string_view(message).substr(0, space_pos);
-            auto cmd_it = rn::find(lobby.m_commands, cmd_name, &lobby_command::name);
+            auto cmd_it = rn::find(lobby.m_commands, cmd_name, &chat_command::name);
             if (cmd_it == lobby.m_commands.end()) {
                 throw lobby_error("INVALID_COMMAND_NAME");
             }
 
-            auto permissions = cmd_it->permissions;
+            auto permissions = cmd_it->permissions();
 
             game_user &user = lobby.find_user(session);
 
@@ -470,6 +470,10 @@ void game_manager::handle_message(client_messages::lobby_chat &&args, session_pt
 
             if (permissions.check(command_permissions::lobby_in_game) && !lobby.m_game) {
                 throw lobby_error("ERROR_LOBBY_NOT_IN_GAME");
+            }
+
+            if (permissions.check(command_permissions::game_cheat) && !m_config.enable_cheats) {
+                throw lobby_error("ERROR_GAME_CHEATS_NOT_ENABLED");
             }
 
             std::vector<std::string> args;
@@ -510,8 +514,8 @@ void game_manager::handle_message(client_messages::lobby_return &&args, session_
 
     lobby.update_current_handle();
 
-    std::erase_if(lobby.m_commands, [](const lobby_command &command) {
-        return command.permissions.check(command_permissions::lobby_in_game);
+    std::erase_if(lobby.m_commands, [](const chat_command &command) {
+        return command.permissions().check(command_permissions::game_command);
     });
 
     lobby.state = lobby_state::waiting;
@@ -579,12 +583,17 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     lobby.update_current_handle();
     lobby.m_game = lobby.current_handle->api().create_game(lobby, *lobby.options);
 
-    lobby.m_game->get_game_commands(m_config.enable_cheats, [&](const game_command_info &info) {
-        lobby.add_command(chat_command{ info.name, info.description, chat_command::raw_args,
+    lobby.m_game->register_game_commands([&](const game_command_info &info) {
+        command_permission_bitset permissions{ command_permissions::lobby_in_game, command_permissions::game_command };
+        if (info.cheat) {
+            permissions.add(command_permissions::game_cheat);
+        }
+        lobby.m_commands.push_back({
+            info.name, info.description, permissions,
             [function = info.function, ptr = lobby.m_game.get()](int user_id, string_span args) {
                 check_result(function(ptr, user_id, args));
             }
-        }, command_permissions::lobby_in_game);
+        });
     });
 
     std::vector<int> user_ids;

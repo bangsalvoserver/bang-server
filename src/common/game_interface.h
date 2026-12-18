@@ -42,10 +42,13 @@ namespace banggame {
         virtual bool allow_bot_rejoin() const = 0;
     };
 
+    using game_command_function = game_result<> (*)(game_interface *game, int user_id, string_span args);
+
     struct game_command_info {
         std::string_view name;
         std::string_view description;
-        game_result<> (*function)(game_interface *game, int user_id, string_span args);
+        bool cheat = false;
+        game_command_function function;
     };
 
     struct game_interface {
@@ -60,7 +63,7 @@ namespace banggame {
         virtual game_result<> rejoin_user(int old_user_id, int new_user_id) = 0;
         virtual void start_game(std::span<int> user_ids) = 0;
         virtual bool is_game_over() const = 0;
-        virtual void get_game_commands(bool enable_cheats, consumer_callback<game_command_info> callback) const = 0;
+        virtual void register_game_commands(consumer_callback<game_command_info> callback) const = 0;
 
         virtual game_report get_game_report() const = 0;
     };

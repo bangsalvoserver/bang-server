@@ -48,7 +48,7 @@ namespace banggame {
             return game_table::is_game_over();
         }
 
-        void get_game_commands(bool enable_cheats, consumer_callback<game_command_info> callback) const override;
+        void register_game_commands(consumer_callback<game_command_info> callback) const override;
 
         ticks get_total_update_time() const override;
         void send_request_update() override;

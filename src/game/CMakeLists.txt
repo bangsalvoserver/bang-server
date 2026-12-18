@@ -4,6 +4,7 @@ target_sources(banggame PRIVATE
     bot_suggestion.cpp
     card.cpp
     game.cpp
+    game_commands.cpp
     game_module.cpp
     game_net.cpp
     game_options.cpp

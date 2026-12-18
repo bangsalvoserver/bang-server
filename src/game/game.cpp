@@ -13,7 +13,6 @@
 
 #include "play_verify.h"
 #include "possible_to_play.h"
-#include "give_card.h"
 
 namespace banggame {
 
@@ -596,40 +595,6 @@ namespace banggame {
             }
         }
         add_update(std::move(spectator_target), make_request_update(*req));
-    }
-
-    void game::get_game_commands(bool enable_cheats, consumer_callback<game_command_info> callback) const {
-        if (enable_cheats) {
-            callback({"give", "GIVE_CARD_DESCRIPTION", [](game_interface *ptr, int user_id, string_span args) -> game_result<> {
-                game *self = static_cast<game *>(ptr);
-
-                player_ptr target = self->find_player_by_userid(user_id);
-                if (!target) {
-                    return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
-                }
-
-                if (self->pending_requests() || self->is_waiting() || self->m_playing != target) {
-                    return lobby_failure("ERROR_PLAYER_NOT_IN_TURN");
-                }
-
-                if (args.empty()) {
-                    return lobby_failure("ERROR_MUST_SPECIFY_CARD_NAME");
-                }
-
-                if (!give_card(target, args[0])) {
-                    return lobby_failure("ERROR_CANNOT_FIND_CARD");
-                }
-
-                return {};
-            }});
-        }
-
-        callback({"seed", "GET_RNG_SEED_DESCRIPTION", [](game_interface *ptr, int user_id, string_span args) -> game_result<> {
-            game *self = static_cast<game *>(ptr);
-
-            self->m_lobby.send_translated_chat(user_id, "GAME_SEED", std::array{ std::format("{}", self->rng_seed) });
-            return {};
-        }});
     }
 
 }

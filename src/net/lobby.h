@@ -45,33 +45,30 @@ inline void check_result(const game_result<> &result) {
 
 using chat_command_function = std::move_only_function<void(int user_id, string_span args) const>;
 
+enum class command_permissions {
+    lobby_owner,
+    lobby_waiting,
+    lobby_playing,
+    lobby_finished,
+    lobby_in_game,
+    game_command,
+    game_cheat,
+};
+
+using command_permission_bitset = enums::bitset<command_permissions>;
+
 class chat_command {
 private:
     std::string m_name;
     std::string m_description;
+    command_permission_bitset m_permissions;
     chat_command_function m_fun;
 
 public:
     static constexpr char start_char = '/';
 
-    struct raw_args_t {};
-    static constexpr raw_args_t raw_args{};
-
-    template<typename Function>
-    chat_command(std::string_view name, std::string_view description, Function &&fun)
-        : m_name(name)
-        , m_description(description)
-        , m_fun{[fun=std::move(fun)](int user_id, string_span args) {
-            [&]<size_t ... I>(std::index_sequence<I ...>) {
-                std::invoke(fun, user_id, (I < args.size() ? args[I] : std::string{}) ...);
-            }(std::make_index_sequence<argument_number_v<std::remove_cvref_t<Function>> - 1>());
-        }} {}
-
-    // the function receives the arguments as they are, without padding or truncation
-    chat_command(std::string_view name, std::string_view description, raw_args_t, chat_command_function &&fun)
-        : m_name(name)
-        , m_description(description)
-        , m_fun{std::move(fun)} {}
+    chat_command(std::string_view name, std::string_view description, command_permission_bitset permissions, chat_command_function &&fun)
+        : m_name(name), m_description(description), m_permissions{permissions}, m_fun{std::move(fun)} {}
 
     std::string_view name() const {
         return m_name;
@@ -79,6 +76,10 @@ public:
 
     std::string_view description() const {
         return m_description;
+    }
+
+    command_permission_bitset permissions() const {
+        return m_permissions;
     }
 
     void operator()(int user_id, string_span args) const {
@@ -101,24 +102,6 @@ struct game_session {
 
 using session_ptr = std::shared_ptr<game_session>;
 using session_weak_ptr = std::weak_ptr<game_session>;
-
-enum class command_permissions {
-    lobby_owner,
-    lobby_waiting,
-    lobby_playing,
-    lobby_finished,
-    lobby_in_game,
-};
-
-using command_permission_bitset = enums::bitset<command_permissions>;
-
-struct lobby_command : chat_command {
-    command_permission_bitset permissions;
-
-    lobby_command(chat_command &&command, command_permission_bitset permissions)
-        : chat_command{std::move(command)}
-        , permissions{permissions} {}
-};
 
 namespace connection_state {
     struct not_validated {
@@ -209,7 +192,7 @@ struct game_lobby : lobby_interface {
 
     std::unique_ptr<banggame::game_interface> m_game;
 
-    std::vector<lobby_command> m_commands;
+    std::vector<chat_command> m_commands;
 
     void update_current_handle();
 
@@ -224,15 +207,13 @@ struct game_lobby : lobby_interface {
     std::pair<game_user &, bool> add_user(session_ptr session);
     int add_bot();
 
+    void register_chat_commands();
+
     static std::string crop_lobby_name(const std::string &name);
 
     server_messages::lobby_update make_lobby_update(session_ptr owner) const;
 
     lobby_security get_security(session_ptr owner) const;
-
-    void add_command(chat_command command, command_permission_bitset permissions = {}) {
-        m_commands.emplace_back(std::move(command), permissions);
-    }
 
     void broadcast_message(const server_message &msg);
 
