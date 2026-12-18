@@ -23,8 +23,9 @@ namespace banggame {
     void effect_discard_black::on_play(card_ptr origin_card, player_ptr origin, card_ptr target_card) const {
         bot_suggestion::signal_remove_card(origin, target_card);
 
-        origin->m_game->add_log("LOG_DISCARDED_CARD", origin, target_card->owner, target_card);
         origin->add_gold(-target_card->get_tag_value(tag_type::buy_cost).value_or(0) - 1);
+        
+        origin->m_game->add_log("LOG_DISCARDED_CARD", origin, target_card->owner, target_card);
         target_card->owner->discard_card(target_card);
     }
 }
