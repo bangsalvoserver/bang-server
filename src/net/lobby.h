@@ -5,7 +5,7 @@
 #include "image_registry.h"
 
 #include "common/game_interface.h"
-#include "common/options.h"
+#include "common/tickrate.h"
 
 #include "utils/misc.h"
 
@@ -77,10 +77,10 @@ struct game_session {
     game_lobby *lobby = nullptr;
 
     client_handle client;
-    ticks lifetime;
+    ticks lifetime{0};
 
     void set_username(std::string new_username);
-    void set_propic(image_pixels new_propic);
+    void set_propic(image_pixels new_propic, uint32_t propic_size);
 };
 
 using session_ptr = std::shared_ptr<game_session>;
@@ -137,8 +137,8 @@ struct game_user {
 
 struct lobby_bot {
     int user_id;
-    std::string_view username;
-    image_pixels_hash propic;
+    std::string username;
+    image_registry::registered_image propic;
 
     server_messages::lobby_user_update make_user_update() const;
 };
@@ -171,7 +171,7 @@ struct game_lobby : lobby_interface {
     std::vector<int> connected_user_ids;
     
     lobby_state state;
-    ticks lifetime;
+    ticks lifetime{0};
 
     std::unique_ptr<banggame::game_interface> m_game;
 

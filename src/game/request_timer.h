@@ -3,7 +3,7 @@
 
 #include "game_update.h"
 
-#include "common/options.h"
+#include "common/tickrate.h"
 
 namespace banggame {
     

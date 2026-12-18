@@ -3,14 +3,15 @@
 #include <chrono>
 #include <mutex>
 #include <print>
+#include <atomic>
 
 namespace logging {
-    std::mutex lock;
-
-    static level global_level = level::status;
+    
+    static std::mutex logging_lock;
+    static std::atomic<level> global_level = default_level;
 
     void set_logging_level(level new_global_level) {
-        global_level = new_global_level;
+        global_level.store(new_global_level, std::memory_order::relaxed);
     }
 
     using log_context = std::vector<std::string>;
@@ -32,11 +33,11 @@ namespace logging {
     }
 
     extern "C" BANG_HOST_API bool check_logging_level(level local_level) {
-        return enums::indexof(global_level) <= enums::indexof(local_level);
+        return enums::indexof(global_level.load(std::memory_order::relaxed)) <= enums::indexof(local_level);
     }
 
     extern "C" BANG_HOST_API void do_log(level local_level, const char *message, size_t len) {
-        std::scoped_lock guard{lock};
+        std::scoped_lock guard{logging_lock};
 
         FILE *out = enums::indexof(local_level) >= enums::indexof(level::warning) ? stderr : stdout;
 

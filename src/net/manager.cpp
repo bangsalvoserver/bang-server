@@ -1,11 +1,11 @@
 #include "manager.h"
 
-#include "bot_info.h"
 #include "tracking.h"
 #include "game_stats_db.h"
-#include "server_options.h"
+#include "server_config.h"
 
 #include "utils/random_element.h"
+#include "utils/fileio.h"
 
 #include <iomanip>
 
@@ -37,11 +37,26 @@ void game_manager::on_message(client_handle client, std::string_view msg) {
     }
 }
 
-game_manager::game_manager(const server_options &options)
-    : m_options{options}
-{
+game_manager::game_manager() {
     std::random_device rd;
     session_rng.seed(rd());
+}
+
+void game_manager::reload_configuration(manager_config config, const std::string &config_filename) {
+    if (!config_filename.empty()) {
+        std::vector<image_registry::registered_image> propics;
+        propics.reserve(config.bot_propics.size());
+
+        auto parent_path = std::filesystem::path(config_filename).parent_path();
+        for (const std::string &filename : config.bot_propics) {
+            auto image = image_from_png_data(utils::read_file(parent_path / filename));
+            propics.emplace_back(std::move(image).scale_to(config.propic_size));
+        }
+
+        bot_propics = std::move(propics);
+    }
+
+    m_config = std::move(config);
 }
 
 void game_manager::stop() {
@@ -58,18 +73,18 @@ void game_manager::tick() {
     for (auto &[client, con] : m_connections) {
         std::visit(overloaded{
             [&](connection_state::not_validated &value) {
-                if (++value.timeout > options().client_accept_timer) {
+                if (++value.timeout >= std::chrono::seconds(m_config.client_accept_timer)) {
                     kick_client(client, "HANDSHAKE_FAIL");
                 }
             },
             [&](connection_state::connected &value) {
-                if (!options().disable_pings) {
+                if (!m_config.disable_pings) {
                     ++value.ping_timer;
                     ++value.inactivity_timer;
 
-                    if (value.inactivity_timer > options().inactivity_timeout) {
+                    if (value.inactivity_timer >= std::chrono::seconds(m_config.inactivity_timeout)) {
                         kick_client(client, "INACTIVITY");
-                    } else if (value.ping_timer > options().ping_interval) {
+                    } else if (value.ping_timer >= std::chrono::seconds(m_config.ping_interval)) {
                         value.ping_timer = ticks{0};
                         send_message(client, server_messages::ping{});
                     }
@@ -89,7 +104,7 @@ void game_manager::tick() {
                 return true;
             }
         } else {
-            session->lifetime = options().user_lifetime;
+            session->lifetime = std::chrono::seconds(m_config.user_lifetime);
         }
         return false;
     })) {
@@ -103,7 +118,7 @@ void game_manager::tick() {
             lobby.check_result(lobby.m_game->tick());
         }
         if (lobby.connected_user_ids.empty()) {
-            if (--lobby.lifetime <= ticks{0}) {
+            if (++lobby.lifetime >= std::chrono::seconds(m_config.lobby_lifetime)) {
                 std::string message = serialize_message(server_messages::lobby_removed{ lobby.lobby_id });
                 for (session_ptr session : m_sessions | rv::values) {
                     if (!session->lobby) {
@@ -113,7 +128,7 @@ void game_manager::tick() {
                 return true;
             }
         } else {
-            lobby.lifetime = options().lobby_lifetime;
+            lobby.lifetime = ticks{0};
         }
         return false;
     })) {
@@ -149,7 +164,7 @@ void game_manager::handle_message(client_messages::connect &&args, client_handle
 
     id_type session_id = args.session_id;
     if (session_id == 0) {
-        session_id = generate_session_id(session_rng, m_sessions, options().max_session_id_count);
+        session_id = generate_session_id(session_rng, m_sessions, m_config.max_session_id_count);
     }
 
     auto [it, inserted] = m_sessions.try_emplace(session_id);
@@ -162,9 +177,9 @@ void game_manager::handle_message(client_messages::connect &&args, client_handle
     }
 
     session->set_username(std::move(args.username));
-    session->set_propic(std::move(args.propic));
+    session->set_propic(std::move(args.propic), m_config.propic_size);
     session->client = client;
-    session->lifetime = options().user_lifetime;
+    session->lifetime = std::chrono::seconds(m_config.user_lifetime);
     
     con.emplace<connection_state::connected>(session);
     
@@ -196,7 +211,7 @@ void game_manager::handle_message(client_messages::user_set_name &&args, session
 }
 
 void game_manager::handle_message(client_messages::user_set_propic &&args, session_ptr session) {
-    session->set_propic(std::move(args.propic));
+    session->set_propic(std::move(args.propic), m_config.propic_size);
 
     if (game_lobby *lobby = session->lobby) {
         game_user &user = lobby->find_user(session);
@@ -220,7 +235,6 @@ void game_manager::handle_message(client_messages::lobby_make &&args, session_pt
     
     lobby.state = lobby_state::waiting;
     lobby.password = args.password;
-    lobby.lifetime = options().lobby_lifetime;
 
     broadcast_lobby_update(lobby);
 

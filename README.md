@@ -34,7 +34,6 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
 - Vendored under `external/` (no installation needed): uWebSockets, rapidjson, reflect
 - Python 3 (for build/installation scripts)
   - [PyYAML](https://pyyaml.org/)
-  - [Pillow](https://python-pillow.org/)
 - [CMake](https://cmake.org/) (for building the project)
 
 ### Installation
@@ -51,7 +50,7 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
 
 3. Ensure Python 3 is installed, then install Python dependencies:
     ```sh
-    pip install pyyaml pillow
+    pip install pyyaml
     ```
 
 4. Build the server using CMake:
@@ -66,48 +65,43 @@ This is the backend server for [bang.salvoserver.it](https://bang.salvoserver.it
 
 ### Usage
 
-After building, you can run the server with the following command-line options:
+The server reads host and lobby settings from a JSON configuration file. Start it with `--config` (`-c`); `--interval` (`-i`) sets how often, in seconds, the file is checked for changes (default: 0, which disables periodic checks).
 
 ```text
-Usage: bangserver [PORT] [OPTIONS]
+Usage: bangserver [OPTIONS]
 
-Positional arguments:
-  PORT                      Set the server port (default: 47654)
-
-Options:
-  --cheats                  Enable cheats
-  -P, --no-ping             Disable pings
-  -l, --logging <level>     Set logging verbosity (e.g., info, debug, warn, error)
-  -r, --reuse-addr          Allow reusing the address/port (useful for quick restarts)
-  -t, --tracking-db <file>  Path to the tracking database (SQLite file).  
-                            This database tracks player count and lobby count over time.
-                            The database will be created automatically if missing.
-  --games-db <file>         Path to the games database (SQLite file).
-                            This database records the players, characters and per-player
-                            stats (bangs played, kills, etc.) of every finished game, and
-                            powers the GET /games/:id endpoint.
-                            The database will be created automatically if missing.
+  -c, --config <file>       JSON server configuration
+  -i, --interval <seconds>  Configuration reload check interval in seconds (default: 0, disabled)
   -h, --help                Print this help message and exit
-
-TLS/SSL options (if built with SSL support):
-  -s, --secure              Enable TLS/SSL mode
-  --cert <file>             Path to the SSL certificate file
-  --key <file>              Path to the SSL private key file
 ```
 
-**Examples:**
+The JSON file can set the network, manager, logging, database, and game-library options. Missing fields use their defaults. For example:
+
+```json
+{
+  "logging_level": "status",
+  "tracking_file": "tracking.sqlite",
+  "games_db_file": "games.sqlite",
+  "games_lib_path": ".",
+  "manager": {
+    "propic_size": 512,
+    "bot_names": ["Alice", "Bob"],
+    "bot_propics": ["bot_propics/alice.png", "bot_propics/bob.png"],
+    "disable_pings": false,
+    "enable_cheats": false
+  },
+  "net": {
+    "port": 47654,
+    "reuse_addr": false
+  }
+}
+```
+
+Avatar image paths are relative to the configuration file. When `--interval` is greater than 0, changes to the JSON are checked at that interval; changing an image file alone does not trigger a reload. Network settings such as port and TLS are applied at startup, so restart the server to apply changes to those settings.
+
+**Example:**
 ```sh
-# Start the server with default options
-./bangserver
-
-# Start on a custom port with increased logging
-./bangserver 12345 --logging debug
-
-# Start with tracking database and cheats enabled
-./bangserver --tracking-db tracking.sqlite --cheats
-
-# Start with TLS/SSL enabled (if supported)
-./bangserver 12345 --secure --cert server.crt --key server.key
+./bangserver --config server.json
 ```
 
 ## Contributing

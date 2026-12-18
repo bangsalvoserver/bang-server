@@ -3,6 +3,7 @@
 
 #include "lobby.h"
 #include "wsserver.h"
+#include "server_config.h"
 
 #include "common/logging.h"
 
@@ -10,17 +11,15 @@
 
 namespace banggame {
 
-struct server_options;
-
 class game_manager: public net::wsserver {
 public:
-    explicit game_manager(const server_options &options);
+    game_manager();
+
+    void reload_configuration(manager_config config, const std::string &config_filename);
 
     void stop();
     void tick();
     void kick_client(client_handle client, std::string message, int code = kick_opcode);
-
-    const server_options &options() const { return m_options; }
 
 protected:
     void on_connect(client_handle client) override;
@@ -55,13 +54,14 @@ private:
 private:
     std::default_random_engine session_rng;
 
+    manager_config m_config;
+    std::vector<image_registry::registered_image> bot_propics;
+
     user_map m_sessions;
     lobby_map m_lobbies;
     client_map m_connections;
 
     message_list m_outgoing_messages;
-
-    const server_options &m_options;
 
     friend class game_lobby;
 };

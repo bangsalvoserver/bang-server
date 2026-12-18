@@ -1,13 +1,12 @@
-#ifndef __OPTIONS_H__
-#define __OPTIONS_H__
+#ifndef __TICKRATE_H__
+#define __TICKRATE_H__
 
 #include <chrono>
 
 namespace banggame {
     using namespace std::chrono_literals;
 
-    constexpr uint16_t default_server_port = 47654;
-    constexpr int server_tickrate = 120;
+    inline constexpr int server_tickrate = 120;
 
     template<std::integral T>
     using ticks_t = std::chrono::duration<T, std::ratio<1, server_tickrate>>;

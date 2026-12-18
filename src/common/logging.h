@@ -19,6 +19,8 @@ namespace logging {
         off
     };
 
+    static constexpr level default_level = level::status;
+    
     void set_logging_level(level global_level);
 
     extern "C" BANG_HOST_API bool check_logging_level(level local_level);
