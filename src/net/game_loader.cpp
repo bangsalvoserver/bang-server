@@ -74,7 +74,7 @@ namespace game_loader {
     }
 
     static std::filesystem::path g_path;
-    static std::atomic<shared_ptr<game_module_handle>> g_handle;
+    static std::atomic<std::shared_ptr<game_module_handle>> g_handle;
     static std::atomic_bool g_reload;
 
     static std::filesystem::path find_latest_game_module() {
