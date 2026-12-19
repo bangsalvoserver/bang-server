@@ -114,27 +114,8 @@ void game_manager::tick() {
     if (std::erase_if(m_lobbies, [&](auto &pair) {
         game_lobby &lobby = pair.second;
         if (lobby.state == lobby_state::playing && lobby.m_game) {
-            {
-                auto guard = logging::push_context(std::format("game {}", lobby.name));
-                lobby.m_game->tick();
-            }
-
-            // the game can invalidate itself during tick: the lobby is then already finished
-            if (lobby.state == lobby_state::playing) {
-                lobby.m_game->get_pending_updates(lobby.connected_user_ids, [&](int user_id, update_content update) {
-                    send_message(lobby.find_user(user_id).session->client, server_messages::game_update{ std::move(update) });
-                });
-            }
-
-            if (lobby.state == lobby_state::playing && lobby.m_game->is_game_over()) {
-                game_report report = lobby.m_game->get_game_report();
-                report.game_id = lobby.game_id;
-                report.lobby_name = lobby.name;
-                game_stats::save_game(report);
-
-                lobby.state = lobby_state::finished;
-                broadcast_lobby_update(lobby);
-            }
+            auto guard = logging::push_context(std::format("game {}", lobby.name));
+            lobby.check_result(lobby.m_game->tick());
         }
         if (lobby.connected_user_ids.empty()) {
             if (++lobby.lifetime >= std::chrono::seconds(m_config.lobby_lifetime)) {
@@ -320,13 +301,7 @@ void game_manager::handle_join_lobby(session_ptr session, game_lobby &lobby) {
     
     if (lobby.m_game) {
         send_message(session->client, server_messages::game_started{ lobby.game_id });
-
-        lobby.m_game->get_spectator_join_updates([&](update_content update) {
-            send_message(session->client, server_messages::game_update{ std::move(update) });
-        });
-        lobby.m_game->get_rejoin_updates(new_user.user_id, [&](update_content update) {
-            send_message(session->client, server_messages::game_update{ std::move(update) });
-        });
+        lobby.check_result(lobby.m_game->rejoin_user(0, new_user.user_id));
     }
 
     broadcast_lobby_update(lobby);
@@ -583,19 +558,6 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     lobby.update_current_handle();
     lobby.m_game = lobby.current_handle->api().create_game(lobby, *lobby.options);
 
-    lobby.m_game->register_game_commands([&](const game_command_info &info) {
-        command_permission_bitset permissions{ command_permissions::lobby_in_game, command_permissions::game_command };
-        if (info.cheat) {
-            permissions.add(command_permissions::game_cheat);
-        }
-        lobby.m_commands.push_back({
-            info.name, info.description, permissions,
-            [function = info.function, ptr = lobby.m_game.get()](int user_id, string_span args) {
-                check_result(function(ptr, user_id, args));
-            }
-        });
-    });
-
     std::vector<int> user_ids;
     for (const game_user &user : lobby.connected_users()) {
         if (!user.is_spectator()) {
@@ -609,7 +571,7 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     
     broadcast_lobby_update(lobby);
 
-    lobby.m_game->start_game(user_ids);
+    lobby.check_result(lobby.m_game->start_game(user_ids));
 }
 
 void game_manager::handle_message(client_messages::game_rejoin &&args, session_ptr session) {
@@ -627,7 +589,7 @@ void game_manager::handle_message(client_messages::game_rejoin &&args, session_p
         throw lobby_error("ERROR_USER_NOT_SPECTATOR");
     }
 
-    if (rn::contains(lobby.connected_user_ids, args.user_id)) {
+    if (args.user_id == 0 || rn::contains(lobby.connected_user_ids, args.user_id)) {
         throw lobby_error("ERROR_PLAYER_NOT_REJOINABLE");
     }
 
@@ -644,11 +606,7 @@ void game_manager::handle_message(client_messages::game_rejoin &&args, session_p
     }
 
     lobby.remove_user_flag(user, game_user_flag::spectator);
-    check_result(lobby.m_game->rejoin_user(args.user_id, user.user_id));
-    
-    lobby.m_game->get_rejoin_updates(user.user_id, [&](update_content update) {
-        send_message(session->client, server_messages::game_update{ std::move(update) });
-    });
+    lobby.check_result(lobby.m_game->rejoin_user(args.user_id, user.user_id));
 
     broadcast_lobby_update(lobby);
 }
@@ -668,7 +626,7 @@ void game_manager::handle_message(client_messages::game_replace_bot &&args, sess
         throw lobby_error("ERROR_LOBBY_NOT_PLAYING");
     }
 
-    if (args.user_id < 0) {
+    if (args.user_id <= 0) {
         throw lobby_error("ERROR_CANNOT_REPLACE_BOT");
     }
 
@@ -676,7 +634,9 @@ void game_manager::handle_message(client_messages::game_replace_bot &&args, sess
         throw lobby_error("ERROR_PLAYER_NOT_DISCONNECTED");
     }
 
-    check_result(lobby.m_game->rejoin_user(args.user_id, lobby.add_bot()));
+    auto guard = logging::push_context(std::format("game {}", lobby.name));
+
+    lobby.check_result(lobby.m_game->rejoin_user(args.user_id, lobby.add_bot()));
 
     broadcast_lobby_update(lobby);
 }
@@ -693,5 +653,5 @@ void game_manager::handle_message(client_messages::game_action &&args, session_p
     }
 
     auto guard = logging::push_context(std::format("game {}", lobby.name));
-    check_result(lobby.m_game->handle_game_action(user.user_id, args.action));
+    lobby.check_result(lobby.m_game->handle_game_action(user.user_id, args.action));
 }

@@ -32,7 +32,7 @@ namespace banggame {
                 m_value = game_options{};
             }
 
-            game_result<> set_option(std::string_view key, std::string_view value) override {
+            game_result set_option(std::string_view key, std::string_view value) override {
                 try {
                     m_value.set_option(key, value);
                     return {};

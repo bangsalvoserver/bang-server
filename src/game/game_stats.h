@@ -58,7 +58,7 @@ namespace banggame {
     
     public:
         void init_tracking(game_ptr game);
-        game_report get_game_report(const_game_ptr game, lobby_interface &lobby) const;
+        game_report get_game_report(const_game_ptr game, const lobby_interface &lobby) const;
     };
 
 }

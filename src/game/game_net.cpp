@@ -205,7 +205,7 @@ namespace banggame {
         };
     }
 
-    json::raw_string game_net_manager::serialize_update(const game_update &update) const {
+    std::string game_net_manager::serialize_update(const game_update &update) const {
         return json::to_string<game_update, game_context>(update, *this);
     }
 
@@ -221,7 +221,7 @@ namespace banggame {
         return timer_id == current_timer_id;
     }
 
-    game_result<> game_net_manager::handle_game_action(player_ptr origin, const json::json &value) {
+    game_result game_net_manager::handle_game_action(player_ptr origin, const json::json &value) {
         if (!value.IsObject()) {
             throw json::deserialize_error("Cannot deserialize game_action: value is not an object");
         }

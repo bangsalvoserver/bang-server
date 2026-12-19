@@ -150,44 +150,52 @@ namespace banggame {
         return find_player_by_userid(user_id) != nullptr;
     }
 
-    game_result<> game::handle_game_action(int user_id, const json::json &action) {
-        if (is_waiting()) {
-            return lobby_failure("ERROR_GAME_STATE_WAITING");
-        }
-        player_ptr origin = find_player_by_userid(user_id);
-        if (!origin) {
-            return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
-        }
-        try {
-            return game_table::handle_game_action(origin, action);
-        } catch (const json::deserialize_error &e) {
-            return invalid_message_failure(e.what());
-        } catch (const game_error &e) {
-            m_lobby.invalidate_game("GAME_ERROR", e.what());
-            return {};
-        } catch (const std::exception &e) {
-            m_lobby.invalidate_game("UNKNOWN_ERROR", e.what());
-            return {};
-        }
-    }
-
-    void game::get_pending_updates(std::span<const int> user_ids, consumer_callback<int, update_content> callback) {
-        while (!m_updates.empty()) {
-            const game_update_record &update = m_updates.front();
-            
-            for (int user_id : user_ids) {
-                if (update.target.matches(find_player_by_userid(user_id))) {
-                    callback(user_id, update.content);
-                }
+    game_result game::handle_game_action(int user_id, const json::json &action) {
+        return catch_game_errors([&]() -> game_result {
+            if (is_waiting()) {
+                return lobby_failure("ERROR_GAME_STATE_WAITING");
+            }
+            player_ptr origin = find_player_by_userid(user_id);
+            if (!origin) {
+                return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
             }
 
-            m_updates.pop_front();
-        }
+            return game_table::handle_game_action(origin, action);
+        });
     }
 
-    void game::get_spectator_join_updates(consumer_callback<update_content> callback) {
+    game_result game::tick() {
+        return catch_game_errors([&]() -> game_result {
+            game_table::tick();
+
+            std::span<const int> user_ids = m_lobby.get_user_ids();
+
+            while (!m_updates.empty()) {
+                const game_update_record &update = m_updates.front();
+                
+                for (int user_id : user_ids) {
+                    if (update.target.matches(find_player_by_userid(user_id))) {
+                        m_lobby.send_game_update(user_id, update.content);
+                    }
+                }
+
+                m_updates.pop_front();
+            }
+
+            if (is_game_over()) {
+                m_lobby.save_game_report(m_tracking.get_game_report(this, m_lobby));
+                m_lobby.finish_game();
+            }
+
+            return {};
+        });
+    }
+
+    void game::send_spectator_join_updates(int user_id) {
+        if (user_id < 0) return;
+
         auto yield_update = [&](const game_update &update) {
-            callback(serialize_update(update));
+            m_lobby.send_game_update(user_id, serialize_update(update));
         };
 
         std::vector<const_card_ptr> cards_by_order;
@@ -289,6 +297,7 @@ namespace banggame {
         if (m_playing) {
             yield_update(game_updates::switch_turn{ m_playing });
         }
+
         if (!is_waiting()) {
             if (auto req = top_request()) {
                 yield_update(make_request_update(*req));
@@ -298,9 +307,11 @@ namespace banggame {
         yield_update(game_updates::game_flags{ m_game_flags });
     }
 
-    void game::get_rejoin_updates(int user_id, consumer_callback<update_content> callback) {
+    void game::send_rejoin_updates(int user_id) {
+        if (user_id < 0) return;
+        
         auto yield_update = [&](const game_update &update) {
-            callback(serialize_update(update));
+            m_lobby.send_game_update(user_id, serialize_update(update));
         };
 
         player_ptr target = find_player_by_userid(user_id);
@@ -347,7 +358,7 @@ namespace banggame {
         
         for (const auto &[upd_target, content] : m_saved_log) {
             if (upd_target.matches(target)) {
-                callback(content);
+                m_lobby.send_game_update(user_id, content);
             }
         }
     }
@@ -361,22 +372,39 @@ namespace banggame {
         return true;
     }
 
-    game_result<> game::rejoin_user(int old_user_id, int new_user_id) {
-        player_ptr target = find_player_by_userid(old_user_id);
-        if (!target) {
-            return lobby_failure("ERROR_CANNOT_FIND_PLAYER");
-        }
-        update_player_userid(target, new_user_id);
-        add_update(game_updates::player_add{ target });
+    game_result game::rejoin_user(int old_user_id, int new_user_id) {
+        return catch_game_errors([&]() -> game_result {
+            if (old_user_id == 0) {
+                send_spectator_join_updates(new_user_id);
+            } else {
+                player_ptr target = find_player_by_userid(old_user_id);
+                if (!target) {
+                    return lobby_failure("ERROR_CANNOT_FIND_PLAYER");
+                }
+                update_player_userid(target, new_user_id);
+                add_update(game_updates::player_add{ target });
 
-        if (target->is_bot()) {
-            commit_bot_rejoin(target);
-        }
+                if (target->is_bot()) {
+                    commit_bot_rejoin(target);
+                }
+            }
 
-        return {};
+            send_rejoin_updates(new_user_id);
+            return {};
+        });
     }
 
-    void game::start_game(std::span<int> user_ids) {
+    game_result game::start_game(std::span<int> user_ids) {
+        return catch_game_errors([&]() -> game_result {
+            register_game_commands();
+        
+            do_start_game(user_ids);
+            
+            return {};
+        });
+    }
+
+    void game::do_start_game(std::span<int> user_ids) {
         add_players(user_ids);
         m_tracking.init_tracking(this);
 

@@ -99,8 +99,10 @@ namespace banggame {
         });
     }
 
-    game_report game_tracking::get_game_report(const_game_ptr game, lobby_interface &lobby) const {
+    game_report game_tracking::get_game_report(const_game_ptr game, const lobby_interface &lobby) const {
         game_report report;
+        report.game_id = lobby.get_game_id();
+        report.lobby_name = lobby.get_lobby_name();
         report.started_at = m_started_at;
         report.ended_at = unix_now();
         report.num_rounds = m_rounds;

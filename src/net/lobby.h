@@ -26,23 +26,6 @@ struct critical_error : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
 
-// the game reports errors as values, the host turns them back into the exceptions its message dispatcher handles
-[[noreturn]] inline void throw_failure(const game_failure &failure) {
-    switch (failure.type) {
-    case game_failure::kind::invalid_message:
-        throw json::deserialize_error(failure.message);
-    case game_failure::kind::lobby_error:
-    default:
-        throw lobby_error(failure.message);
-    }
-}
-
-inline void check_result(const game_result<> &result) {
-    if (!result) {
-        throw_failure(result.error());
-    }
-}
-
 using chat_command_function = std::move_only_function<void(int user_id, string_span args) const>;
 
 enum class command_permissions {
@@ -200,6 +183,7 @@ struct game_lobby : lobby_interface {
         return std::forward_like<decltype(self)>(self.users) | rv::remove_if(&game_user::is_disconnected);
     }
 
+    const game_user &find_user(int user_id) const;
     game_user &find_user(int user_id);
     game_user &find_user(session_ptr session);
     game_user &find_user(std::string_view name_or_id);
@@ -223,10 +207,23 @@ struct game_lobby : lobby_interface {
     void add_chat_message(server_messages::lobby_chat message, game_user *is_read_for = nullptr);
     void send_chat_message(int user_id, server_messages::lobby_chat message);
 
+    void check_result(const game_result &result);
+
     // lobby_interface
+    std::string_view get_lobby_name() const override { return name; }
+    int get_game_id() const override { return game_id; }
+
+    std::span<const int> get_user_ids() const override { return connected_user_ids; }
+    std::string get_username(int user_id) const override;
+
+    void add_game_command(std::string_view name, std::string_view description, bool cheat, game_command_function function) override;
+    
     void send_translated_chat(int user_id, std::string_view message, string_span args) override;
-    void invalidate_game(std::string_view error_type, std::string_view reason) override;
-    std::string get_username(int user_id) override;
+    void send_game_update(int user_id, std::string update) override;
+
+    void finish_game() override;
+
+    void save_game_report(const game_report &report) const override;
 };
 
 using user_map = std::unordered_map<id_type, session_ptr>;

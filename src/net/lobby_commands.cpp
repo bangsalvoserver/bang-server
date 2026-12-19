@@ -75,10 +75,7 @@ namespace banggame {
 
         m_commands.push_back({ "set-option", "SET_OPTION_DESCRIPTION", { command_permissions::lobby_owner, command_permissions::lobby_waiting },
             make_command([&](int user_id, std::string_view key, std::string_view value) {
-                auto result = options->set_option(key, value);
-                if (!result) {
-                    throw_failure(result.error());
-                }
+                check_result(options->set_option(key, value));
                 broadcast_message(server_messages::lobby_game_options{ options->serialize() });
             })
         });
