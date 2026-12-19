@@ -10,7 +10,6 @@
 #endif
 
 #include <atomic>
-#include <mutex>
 #include <optional>
 
 #include "common/logging.h"
@@ -75,8 +74,7 @@ namespace game_loader {
     }
 
     static std::filesystem::path g_path;
-    static std::shared_ptr<game_module_handle> g_handle;
-    static std::mutex g_handle_lock;
+    static std::atomic<shared_ptr<game_module_handle>> g_handle;
     static std::atomic_bool g_reload;
 
     static std::filesystem::path find_latest_game_module() {
@@ -107,10 +105,12 @@ namespace game_loader {
         return *latest;
     }
 
-    static void initialize_handle() {
+    static std::shared_ptr<game_module_handle> initialize_handle() {
         std::filesystem::path path = find_latest_game_module();
         logging::status("Loading game library {} ...", path.string());
-        g_handle = std::make_shared<game_module_handle>(path);
+        auto handle = std::make_shared<game_module_handle>(path);
+        g_handle.store(handle, std::memory_order_release);
+        return handle;
     }
 
     void initialize_game_loader(const std::filesystem::path& path) {
@@ -119,19 +119,17 @@ namespace game_loader {
     }
 
     void reload_game_module_handle() {
-        g_reload.store(true);
+        g_reload.store(true, std::memory_order_relaxed);
     }
     
     std::shared_ptr<game_module_handle> get_game_module_handle() {
-        std::scoped_lock guard{g_handle_lock};
-
-        if (g_reload.exchange(false)) {
+        if (g_reload.exchange(false, std::memory_order_relaxed)) {
             try {
-                initialize_handle();
+                return initialize_handle();
             } catch (const std::exception &error) {
                 logging::error("Could not reload game module, keeping the previous one: {}", error.what());
             }
         }
-        return g_handle;
+        return g_handle.load(std::memory_order_acquire);
     }
 }
