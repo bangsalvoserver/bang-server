@@ -2,6 +2,8 @@
 
 #include "give_card.h"
 
+#include "utils/parse_string.h"
+
 namespace banggame {
 
     template<typename Function>
@@ -46,6 +48,22 @@ namespace banggame {
             player_command([](player_ptr origin, std::string_view card_name) -> game_result {
                 if (card_name.empty()) return lobby_failure("ERROR_MUST_SPECIFY_CARD_NAME");
                 if (!give_card(origin, card_name)) return lobby_failure("ERROR_CANNOT_FIND_CARD");
+                return {};
+            })
+        );
+
+        m_lobby.add_game_command("gold", "GIVE_GOLD_DESCRIPTION", true,
+            player_command([](player_ptr origin, std::string_view amount_str) -> game_result {
+                int amount = 1;
+                if (!amount_str.empty()) {
+                    if (auto value = utils::parse_string<int>(amount_str)) {
+                        amount = *value;
+                    } else {
+                        return lobby_failure("ERROR_INVALID_AMOUNT");
+                    }
+                }
+
+                origin->add_gold(amount);
                 return {};
             })
         );
