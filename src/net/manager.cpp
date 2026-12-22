@@ -241,7 +241,7 @@ void game_manager::handle_message(client_messages::lobby_make &&args, session_pt
     send_message(session->client, server_messages::lobby_entered{ user.user_id, lobby.lobby_id, lobby.name, lobby.options->serialize() });
     send_message(session->client, user.make_user_update());
 
-    lobby.add_chat_message({ 0, "USER_JOINED_LOBBY", {chat_format_arg::user{ user.user_id }}, lobby_chat_flag::translated }, &user);
+    lobby.add_chat_message({ 0, "USER_JOINED_LOBBY", {std::format("{}", user.user_id)}, true }, user.user_id);
 }
 
 void game_manager::handle_message(client_messages::lobby_game_options &&args, session_ptr session) {
@@ -292,11 +292,11 @@ void game_manager::handle_join_lobby(session_ptr session, game_lobby &lobby) {
     for (const lobby_bot &bot : lobby.bots) {
         send_message(session->client, bot.make_user_update());
     }
-    for (const auto &message: lobby.chat_messages) {
-        send_message(session->client, server_messages::lobby_chat{ message });
+    for (const server_messages::lobby_chat_history &message : lobby.chat_history) {
+        send_message(session->client, message);
     }
     if (inserted) {
-        lobby.add_chat_message({ 0, "USER_JOINED_LOBBY", {chat_format_arg::user{ new_user.user_id }}, lobby_chat_flag::translated }, &new_user);
+        lobby.add_chat_message({ 0, "USER_JOINED_LOBBY", {std::format("{}", new_user.user_id)}, true }, new_user.user_id);
     }
     
     if (lobby.m_game) {
@@ -347,7 +347,7 @@ void game_manager::kick_user_from_lobby(session_ptr session) {
         send_message(session->client, lobby.make_lobby_update(session));
     }
 
-    lobby.add_chat_message({ 0, "USER_LEFT_LOBBY", {chat_format_arg::user{ lobby.find_user(session).user_id }}, lobby_chat_flag::translated });
+    lobby.add_chat_message({ 0, "USER_LEFT_LOBBY", {std::format("{}", user.user_id)}, true });
 }
 
 void game_manager::on_connect(client_handle client) {

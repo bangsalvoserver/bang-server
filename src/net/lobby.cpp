@@ -196,21 +196,22 @@ namespace banggame {
         return false;
     }
 
-    void game_lobby::add_chat_message(server_messages::lobby_chat message, game_user *is_read_for) {
-        server_messages::lobby_chat with_is_read = message;
-        with_is_read.flags.add(lobby_chat_flag::is_read);
+    void game_lobby::add_chat_message(server_messages::lobby_chat message, int history_for) {
+        server_messages::lobby_chat_history history { message.user_id, message.message, message.args, message.translated };
         for (const game_user &user : connected_users()) {
-            if (&user == is_read_for) {
-                m_mgr->send_message(user.session->client, with_is_read);
+            if (user.user_id == history_for) {
+                m_mgr->send_message(user.session->client, history);
             } else {
                 m_mgr->send_message(user.session->client, message);
             }
         }
-        chat_messages.emplace_back(std::move(with_is_read));
+        chat_history.emplace_back(std::move(history));
     }
 
-    void game_lobby::send_chat_message(int user_id, server_messages::lobby_chat message) {
-        m_mgr->send_message(find_user(user_id).session->client, std::move(message));
+    void game_lobby::send_server_message(int user_id, std::string message, std::vector<std::string> args, bool translated) {
+        m_mgr->send_message(find_user(user_id).session->client, server_messages::lobby_chat{
+            0, std::move(message), std::move(args), translated
+        });
     }
 
     std::string game_lobby::get_username(int user_id) const {
@@ -236,7 +237,7 @@ namespace banggame {
             default:
                 add_chat_message({ 0,
                     failure.type == game_failure::kind::game_error ? "GAME_ERROR" : "UNKNOWN_ERROR",
-                    { chat_format_arg::string{ failure.message }}, lobby_chat_flag::translated
+                    { failure.message }, true
                 });
                 if (state == lobby_state::playing) {
                     state = lobby_state::finished;
@@ -254,16 +255,6 @@ namespace banggame {
             [function, this](int user_id, string_span args) {
                 check_result(function(m_game.get(), user_id, args));
             }
-        });
-    }
-
-    void game_lobby::send_translated_chat(int user_id, std::string_view message, string_span args) {
-        send_chat_message(user_id, {
-            0, std::string(message),
-            args
-                | rv::transform([](const std::string &arg) { return chat_format_arg::string{ arg }; })
-                | rn::to<server_messages::chat_format_args>(),
-            lobby_chat_flag::translated
         });
     }
 

@@ -23,7 +23,7 @@ namespace banggame {
 
         virtual void add_game_command(std::string_view name, std::string_view description, bool cheat, game_command_function function) = 0;
 
-        virtual void send_translated_chat(int user_id, std::string_view message, std::span<const std::string> args = {}) = 0;
+        virtual void send_server_message(int user_id, std::string message, std::vector<std::string> args = {}, bool translated = false) = 0;
         virtual void send_game_update(int user_id, std::string update) = 0;
 
         virtual void finish_game() = 0;
@@ -66,7 +66,7 @@ namespace banggame {
 
     };
     
-    inline constexpr uint32_t game_module_api_version = 1;
+    inline constexpr uint32_t game_module_api_version = 2;
 
     using game_module_api_ptr = const game_module_api *;
 

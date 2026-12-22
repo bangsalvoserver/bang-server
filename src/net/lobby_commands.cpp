@@ -16,11 +16,8 @@ namespace banggame {
         m_commands.push_back({"help", "HELP_DESCRIPTION", {},
             make_command([&](int user_id) {
                 for (const auto &command : m_commands) {
-                    send_chat_message(user_id, { 0,
-                        std::string{command.description()},
-                        {chat_format_arg::string{std::format("{}{}", chat_command::start_char, command.name())}},
-                        lobby_chat_flag::translated
-                    });
+                    std::string name = std::format("{}{}", chat_command::start_char, command.name());
+                    send_server_message(user_id, std::string{command.description()}, {std::move(name)}, true);
                 }
             })
         });
@@ -29,13 +26,9 @@ namespace banggame {
             make_command([&](int user_id) {
                 for (const game_user &user : connected_users()) {
                     if (user.flags.empty()) {
-                        send_chat_message(user_id, { 0,
-                            std::format("{} : {}", user.user_id, user.session->username)
-                        });
+                        send_server_message(user_id, std::format("{} : {}", user.user_id, user.session->username));
                     } else {
-                        send_chat_message(user_id, { 0,
-                            std::format("{} : {} ({})", user.user_id, user.session->username, user.flags)
-                        });
+                        send_server_message(user_id, std::format("{} : {} ({})", user.user_id, user.session->username, user.flags));
                     }
                 }
             })
@@ -69,7 +62,7 @@ namespace banggame {
 
         m_commands.push_back({ "options", "GET_OPTIONS_DESCRIPTION", {},
             make_command([&](int user_id) {
-                send_chat_message(user_id, { 0, options->to_string() });
+                send_server_message(user_id, options->to_string());
             })
         });
 
@@ -89,9 +82,7 @@ namespace banggame {
 
         m_commands.push_back({ "game-id", "GAME_ID_DESCRIPTION", command_permissions::lobby_in_game,
             make_command([&](int user_id) {
-                send_chat_message(user_id, { 0,
-                    "GAME_ID", {chat_format_arg::string{std::format("{}", game_id)}}, lobby_chat_flag::translated
-                });
+                send_server_message(user_id, "GAME_ID", {std::format("{}", game_id)}, true);
             })
         });
 

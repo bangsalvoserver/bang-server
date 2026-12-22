@@ -116,35 +116,11 @@ namespace banggame {
 
     using game_user_flags = enums::bitset<game_user_flag>;
 
-    enum class lobby_chat_flag {
-        is_read,
-        translated,
-    };
-
-    using lobby_chat_flags = enums::bitset<lobby_chat_flag>;
-
     enum class lobby_security {
         open,
         unlocked,
         locked,
     };
-
-    namespace chat_format_arg {
-        struct user {
-            struct transparent{};
-            int value;
-        };
-
-        struct integer {
-            struct transparent{};
-            int value;
-        };
-
-        struct string {
-            struct transparent{};
-            std::string value;
-        };
-    }
 
     namespace server_messages {
         
@@ -195,17 +171,18 @@ namespace banggame {
 
         struct lobby_kick {};
 
-        using chat_format_args = std::vector<std::variant<
-            chat_format_arg::user,
-            chat_format_arg::integer,
-            chat_format_arg::string
-        >>;
-
         struct lobby_chat {
             int user_id;
             std::string message;
-            chat_format_args args;
-            lobby_chat_flags flags;
+            std::vector<std::string> args;
+            bool translated;
+        };
+
+        struct lobby_chat_history {
+            int user_id;
+            std::string message;
+            std::vector<std::string> args;
+            bool translated;
         };
 
         struct game_update {
@@ -229,6 +206,7 @@ namespace banggame {
         server_messages::lobby_user_update,
         server_messages::lobby_kick,
         server_messages::lobby_chat,
+        server_messages::lobby_chat_history,
         server_messages::game_update,
         server_messages::game_started
     >;

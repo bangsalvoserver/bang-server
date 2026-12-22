@@ -166,7 +166,7 @@ struct game_lobby : lobby_interface {
 
     std::vector<game_user> users;
     std::vector<lobby_bot> bots;
-    std::vector<server_messages::lobby_chat> chat_messages;
+    std::vector<server_messages::lobby_chat_history> chat_history;
 
     std::vector<int> connected_user_ids;
     
@@ -204,8 +204,8 @@ struct game_lobby : lobby_interface {
     bool add_user_flag(game_user &user, game_user_flag flag);
     bool remove_user_flag(game_user &user, game_user_flag flag);
 
-    void add_chat_message(server_messages::lobby_chat message, game_user *is_read_for = nullptr);
-    void send_chat_message(int user_id, server_messages::lobby_chat message);
+    void add_chat_message(server_messages::lobby_chat message, int history_for = 0);
+    void send_server_message(int user_id, std::string message, std::vector<std::string> args = {}, bool translated = false) override;
 
     void check_result(const game_result &result);
 
@@ -218,7 +218,6 @@ struct game_lobby : lobby_interface {
 
     void add_game_command(std::string_view name, std::string_view description, bool cheat, game_command_function function) override;
     
-    void send_translated_chat(int user_id, std::string_view message, string_span args) override;
     void send_game_update(int user_id, std::string update) override;
 
     void finish_game() override;
