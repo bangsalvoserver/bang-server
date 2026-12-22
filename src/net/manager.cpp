@@ -275,7 +275,7 @@ void game_manager::handle_join_lobby(session_ptr session, game_lobby &lobby) {
 
     send_message(session->client, server_messages::lobby_entered{ new_user.user_id, lobby.lobby_id, lobby.name, lobby.options->serialize() });
     
-    if (inserted && lobby.m_game && !lobby.m_game->contains_user(new_user.user_id)) {
+    if (inserted && lobby.state != lobby_state::waiting && !new_user.is_in_game()) {
         new_user.flags.add(game_user_flag::spectator);
     }
 
@@ -495,8 +495,9 @@ void game_manager::handle_message(client_messages::lobby_return &&args, session_
 
     lobby.state = lobby_state::waiting;
 
-    for (game_user &user : lobby.connected_users()) {
+    for (game_user &user : lobby.users) {
         lobby.remove_user_flag(user, game_user_flag::spectator);
+        lobby.remove_user_flag(user, game_user_flag::in_game);
     }
 
     broadcast_lobby_update(lobby);
@@ -559,9 +560,10 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     lobby.m_game = lobby.current_handle->api().create_game(lobby, *lobby.options);
 
     std::vector<int> user_ids;
-    for (const game_user &user : lobby.connected_users()) {
+    for (game_user &user : lobby.connected_users()) {
         if (!user.is_spectator()) {
             user_ids.push_back(user.user_id);
+            lobby.add_user_flag(user, game_user_flag::in_game);
         }
     }
 
@@ -581,30 +583,33 @@ void game_manager::handle_message(client_messages::game_rejoin &&args, session_p
     game_lobby &lobby = *session->lobby;
     game_user &user = lobby.find_user(session);
 
-    if (lobby.state != lobby_state::playing) {
+    if (lobby.state != lobby_state::playing || !lobby.m_game) {
         throw lobby_error("ERROR_LOBBY_NOT_PLAYING");
     }
 
-    if (!user.is_spectator()) {
+    if (user.is_in_game() || !user.is_spectator()) {
         throw lobby_error("ERROR_USER_NOT_SPECTATOR");
     }
 
-    if (args.user_id == 0 || rn::contains(lobby.connected_user_ids, args.user_id)) {
+    if (args.user_id == 0) {
         throw lobby_error("ERROR_PLAYER_NOT_REJOINABLE");
-    }
-
-    if (args.user_id < 0) {
-        if (lobby.options->allow_bot_rejoin()) {
-            auto it = rn::find(lobby.bots, args.user_id, &lobby_bot::user_id);
-            if (it == lobby.bots.end()) {
-                throw lobby_error("ERROR_CANNOT_FIND_BOT");
-            }
-            lobby.bots.erase(it);
-        } else {
-            throw lobby_error("ERROR_CANNOT_REJOIN_ON_BOT");
+    } else if (args.user_id > 0) {
+        game_user &replaced = lobby.find_user(args.user_id);
+        if (!replaced.is_in_game() || !replaced.is_disconnected()) {
+            throw lobby_error("ERROR_PLAYER_NOT_REJOINABLE");
         }
+        lobby.remove_user_flag(replaced, game_user_flag::in_game);
+    } else if (lobby.options->allow_bot_rejoin()) {
+        auto it = rn::find(lobby.bots, args.user_id, &lobby_bot::user_id);
+        if (it == lobby.bots.end()) {
+            throw lobby_error("ERROR_CANNOT_FIND_BOT");
+        }
+        lobby.bots.erase(it);
+    } else {
+        throw lobby_error("ERROR_CANNOT_REJOIN_ON_BOT");
     }
 
+    lobby.add_user_flag(user, game_user_flag::in_game);
     lobby.remove_user_flag(user, game_user_flag::spectator);
     lobby.check_result(lobby.m_game->rejoin_user(args.user_id, user.user_id));
 
@@ -630,9 +635,12 @@ void game_manager::handle_message(client_messages::game_replace_bot &&args, sess
         throw lobby_error("ERROR_CANNOT_REPLACE_BOT");
     }
 
-    if (rn::contains(lobby.connected_user_ids, args.user_id)) {
+    game_user &replaced = lobby.find_user(args.user_id);
+    if (!replaced.is_in_game() || !replaced.is_disconnected()) {
         throw lobby_error("ERROR_PLAYER_NOT_DISCONNECTED");
     }
+
+    lobby.remove_user_flag(replaced, game_user_flag::in_game);
 
     auto guard = logging::push_context(std::format("game {}", lobby.name));
 

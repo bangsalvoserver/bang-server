@@ -110,6 +110,7 @@ namespace banggame {
     enum class game_user_flag {
         disconnected,
         lobby_owner,
+        in_game,
         spectator,
         muted
     };

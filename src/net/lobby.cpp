@@ -55,10 +55,16 @@ namespace banggame {
     }
 
     const game_user &game_lobby::find_user(int user_id) const {
+        if (user_id <= 0 || user_id > users.size()) {
+            throw lobby_error("INVALID_USER_ID");
+        }
         return users[user_id - 1];
     }
 
     game_user &game_lobby::find_user(int user_id) {
+        if (user_id <= 0 || user_id > users.size()) {
+            throw lobby_error("INVALID_USER_ID");
+        }
         return users[user_id - 1];
     }
 

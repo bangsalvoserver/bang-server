@@ -146,10 +146,6 @@ namespace banggame {
         return std::chrono::duration_cast<ticks>(transform_duration(result));
     }
 
-    bool game::contains_user(int user_id) const {
-        return find_player_by_userid(user_id) != nullptr;
-    }
-
     game_result game::handle_game_action(int user_id, const json::json &action) {
         return catch_game_errors([&]() -> game_result {
             if (is_waiting()) {

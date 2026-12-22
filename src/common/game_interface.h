@@ -48,7 +48,6 @@ namespace banggame {
     struct game_interface {
         virtual ~game_interface() = default;
 
-        virtual bool contains_user(int user_id) const = 0;
         virtual game_result start_game(std::span<int> user_ids) = 0;
         virtual game_result tick() = 0;
         virtual game_result handle_game_action(int user_id, const json::json &action) = 0;
@@ -66,7 +65,7 @@ namespace banggame {
 
     };
     
-    inline constexpr uint32_t game_module_api_version = 2;
+    inline constexpr uint32_t game_module_api_version = 3;
 
     using game_module_api_ptr = const game_module_api *;
 

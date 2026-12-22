@@ -124,6 +124,10 @@ struct game_user {
         return flags.check(game_user_flag::lobby_owner);
     }
 
+    bool is_in_game() const {
+        return flags.check(game_user_flag::in_game);
+    }
+
     bool is_spectator() const {
         return flags.check(game_user_flag::spectator);
     }
