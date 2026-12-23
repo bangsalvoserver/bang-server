@@ -50,13 +50,13 @@ namespace banggame {
 
         virtual game_result start_game(std::span<int> user_ids) = 0;
         virtual game_result tick() = 0;
-        virtual game_result handle_game_action(int user_id, const json::json &action) = 0;
+        virtual game_result handle_game_action(int user_id, std::string_view action) = 0;
         virtual game_result rejoin_user(int old_user_id, int new_user_id) = 0;
     };
 
     struct game_module_api {
 
-        options_ptr (*deserialize_options)(const json::json &value);
+        options_ptr (*deserialize_options)(std::string_view value);
 
         std::unique_ptr<game_interface> (*create_game)(lobby_interface &lobby, const game_options_interface &options);
 
@@ -65,7 +65,7 @@ namespace banggame {
 
     };
     
-    inline constexpr uint32_t game_module_api_version = 3;
+    inline constexpr uint32_t game_module_api_version = 4;
 
     using game_module_api_ptr = const game_module_api *;
 

@@ -42,7 +42,7 @@ namespace banggame {
             }
 
             std::string serialize() const override {
-                return json::to_string(m_value);
+                return m_value.serialize();
             }
 
             int max_players() const override {
@@ -67,7 +67,7 @@ namespace banggame {
     extern "C" BANG_EXPORT game_module_api_ptr get_game_module_api() {
         static constexpr game_module_api api {
 
-            .deserialize_options = [](const json::json &value) -> options_ptr {
+            .deserialize_options = [](std::string_view value) -> options_ptr {
                 return std::make_unique<game_options_impl>(game_options::deserialize_json(value));
             },
 

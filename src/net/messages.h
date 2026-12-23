@@ -5,16 +5,9 @@
 
 #include "image_pixels.h"
 
-#include "game_loader.h"
-
 namespace banggame {
     
     using id_type = unsigned int;
-
-    struct loaded_options {
-        game_loader::handle_ptr handle;
-        options_ptr options;
-    };
 
     namespace client_messages {
         
@@ -39,12 +32,12 @@ namespace banggame {
         struct lobby_make {
             std::string name;
             std::string password;
-            loaded_options options;
+            json::raw_string options;
         };
 
         struct lobby_game_options {
             struct transparent{};
-            loaded_options options;
+            json::raw_string options;
         };
 
         struct lobby_join {
@@ -77,7 +70,7 @@ namespace banggame {
 
         struct game_action {
             struct transparent{};
-            json::json_document action;
+            json::raw_string action;
         };
     }
     

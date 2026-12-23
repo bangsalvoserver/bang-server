@@ -45,11 +45,7 @@ namespace banggame {
     void game_lobby::update_current_handle() {
         auto handle = game_loader::get_game_module_handle();
         if (handle != current_handle) {
-            json::json_document doc;
-            std::string str = options->serialize();
-            doc.Parse(str.data(), str.size());
-
-            options = handle->api().deserialize_options(doc);
+            options = handle->api().deserialize_options(options->serialize());
             current_handle = std::move(handle);
         }
     }

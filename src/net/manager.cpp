@@ -224,8 +224,11 @@ void game_manager::handle_message(client_messages::lobby_make &&args, session_pt
         throw lobby_error("ERROR_PLAYER_IN_LOBBY");
     }
 
+    auto handle = game_loader::get_game_module_handle();
+    auto options = handle->api().deserialize_options(args.options);
+
     id_type lobby_id = m_lobbies.empty() ? 1 : m_lobbies.rbegin()->first + 1;
-    game_lobby &lobby = m_lobbies.try_emplace(lobby_id, this, lobby_id, args.name, std::move(args.options)).first->second;
+    game_lobby &lobby = m_lobbies.try_emplace(lobby_id, this, lobby_id, args.name, std::move(handle), std::move(options)).first->second;
     tracking::track_lobby_count(m_lobbies.size());
 
     lobby.register_chat_commands();
@@ -259,8 +262,9 @@ void game_manager::handle_message(client_messages::lobby_game_options &&args, se
         throw lobby_error("ERROR_LOBBY_NOT_WAITING");
     }
 
-    lobby.options = std::move(args.options.options);
-    lobby.current_handle = std::move(args.options.handle);
+    auto handle = game_loader::get_game_module_handle();
+    lobby.options = handle->api().deserialize_options(args.options);
+    lobby.current_handle = std::move(handle);
     
     server_messages::lobby_game_options out_message{ lobby.options->serialize() };
     for (const game_user &user : lobby.connected_users()) {

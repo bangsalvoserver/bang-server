@@ -107,7 +107,7 @@ namespace banggame {
         report.ended_at = unix_now();
         report.num_rounds = m_rounds;
         report.num_players = static_cast<int>(game->m_players.size());
-        report.options = json::to_string(game->m_options);
+        report.options = game->m_options.serialize();
 
         for (player_ptr p : game->m_players) {
             player_game_report entry;

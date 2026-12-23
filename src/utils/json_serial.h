@@ -110,15 +110,26 @@ namespace json {
         }
     }
 
-    template<typename T, typename Context = no_context>
-    T parse_string(std::string_view str, const Context &context = {}) {
+    inline json_document parse_document(std::string_view str) {
         json_document doc;
         doc.Parse(str.data(), str.size());
         if (doc.HasParseError()) {
             throw deserialize_error(std::format("JSON parse error: {}", rapidjson::GetParseError_En(doc.GetParseError())));
         }
-        return deserialize<T, Context>(doc, context);
+        return doc;
     }
+
+    template<typename T, typename Context = no_context>
+    T parse_string(std::string_view str, const Context &context = {}) {
+        return deserialize<T, Context>(parse_document(str), context);
+    }
+
+    template<typename Context>
+    struct serializer<json, Context> {
+        static void write(const json &value, string_writer &writer) {
+            value.Accept(writer);
+        }
+    };
     
     template<typename Context>
     struct serializer<raw_string, Context> {
@@ -306,6 +317,13 @@ namespace json {
             json_document doc;
             doc.CopyFrom(value, doc.GetAllocator());
             return doc;
+        }
+    };
+
+    template<typename Context>
+    struct deserializer<raw_string, Context> {
+        static raw_string read(const json &value, const Context &ctx) {
+            return to_string(value, ctx);
         }
     };
 

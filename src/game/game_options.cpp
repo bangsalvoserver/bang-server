@@ -29,6 +29,10 @@ namespace banggame {
     DEFINE_TRANSFORMER(bot_play_timer, clamp_value(0s, 10s))
     DEFINE_TRANSFORMER(duration_coefficient, clamp_value(0.f, 4.f))
 
+    std::string game_options::serialize() const {
+        return json::to_string(*this);
+    }
+
     std::string game_options::to_string(std::string_view sep) const {
         std::string result;
         reflect::for_each<game_options>([&](auto I) {
@@ -63,24 +67,30 @@ namespace banggame {
         it->second(*this, value);
     }
     
-    game_options game_options::deserialize_json(const json::json &value) {
+    game_options game_options::deserialize_json(std::string_view str) {
         game_options result{};
-        if (value.IsObject()) {
-            reflect::for_each<game_options>([&](auto I) {
-                auto member_name = reflect::member_name<I, game_options>();
-                json::json key(rapidjson::StringRef(member_name.data(), member_name.size()));
-                if (auto it = value.FindMember(key); it != value.MemberEnd()) {
-                    try {
-                        auto &field = reflect::get<I>(result);
 
-                        using option_type = reflect::member_type<I, game_options>;
-                        field = game_option_transformer<I>(json::deserialize<option_type>(it->value));
-                    } catch (const std::exception &error) {
-                        // ignore errors.
-                        // game_options are stored in the clients' application storage and we don't want them kicked out if it's invalid.
+        try {
+            auto value = json::parse_document(str);
+            if (value.IsObject()) {
+                reflect::for_each<game_options>([&](auto I) {
+                    auto member_name = reflect::member_name<I, game_options>();
+                    json::json key(rapidjson::StringRef(member_name.data(), member_name.size()));
+                    if (auto it = value.FindMember(key); it != value.MemberEnd()) {
+                        try {
+                            auto &field = reflect::get<I>(result);
+
+                            using option_type = reflect::member_type<I, game_options>;
+                            field = game_option_transformer<I>(json::deserialize<option_type>(it->value));
+                        } catch (const std::exception &error) {
+                            // ignore errors.
+                            // game_options are stored in the clients' application storage and we don't want them kicked out if it's invalid.
+                        }
                     }
-                }
-            });
+                });
+            }
+        } catch (json::deserialize_error &error) {
+            // ignore
         }
         return result;
     }

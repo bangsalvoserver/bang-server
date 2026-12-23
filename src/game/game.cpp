@@ -146,7 +146,7 @@ namespace banggame {
         return std::chrono::duration_cast<ticks>(transform_duration(result));
     }
 
-    game_result game::handle_game_action(int user_id, const json::json &action) {
+    game_result game::handle_game_action(int user_id, std::string_view action) {
         return catch_game_errors([&]() -> game_result {
             if (is_waiting()) {
                 return lobby_failure("ERROR_GAME_STATE_WAITING");
@@ -156,7 +156,7 @@ namespace banggame {
                 return lobby_failure("ERROR_USER_NOT_CONTROLLING_PLAYER");
             }
 
-            return game_table::handle_game_action(origin, action);
+            return game_table::handle_game_action(origin, json::parse_document(action));
         });
     }
 

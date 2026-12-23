@@ -37,7 +37,7 @@ namespace banggame {
         void send_spectator_join_updates(int user_id);
         void send_rejoin_updates(int user_id);
         
-        game_result handle_game_action(int user_id, const json::json &action) override;
+        game_result handle_game_action(int user_id, std::string_view action) override;
         
         game_result rejoin_user(int old_user_id, int new_user_id) override;
 

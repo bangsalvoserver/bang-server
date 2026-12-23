@@ -34,8 +34,9 @@ namespace banggame {
         unsigned int game_seed = 0;
         unsigned int bot_rng_seed = 0;
 
-        static game_options deserialize_json(const json::json &value);
+        static game_options deserialize_json(std::string_view value);
 
+        std::string serialize() const;
         std::string to_string(std::string_view sep = "\n") const;
         void set_option(std::string_view key, std::string_view value);
     };

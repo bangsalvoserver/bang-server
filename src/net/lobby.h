@@ -3,6 +3,7 @@
 
 #include "messages.h"
 #include "image_registry.h"
+#include "game_loader.h"
 
 #include "common/game_interface.h"
 #include "common/tickrate.h"
@@ -148,12 +149,12 @@ struct lobby_bot {
 };
 
 struct game_lobby : lobby_interface {
-    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, loaded_options options)
+    game_lobby(game_manager *mgr, id_type lobby_id, const std::string &name, game_loader::handle_ptr handle, options_ptr options)
         : m_mgr{mgr}
         , lobby_id{lobby_id}
         , name{crop_lobby_name(name)}
-        , current_handle{std::move(options.handle)}
-        , options{std::move(options.options)} {}
+        , current_handle{std::move(handle)}
+        , options{std::move(options)} {}
 
     game_manager *m_mgr;
 
