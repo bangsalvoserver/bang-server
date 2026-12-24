@@ -1,7 +1,6 @@
 #include "manager.h"
 
 #include "tracking.h"
-#include "game_stats_db.h"
 #include "server_config.h"
 
 #include "utils/random_element.h"
@@ -553,14 +552,15 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
         throw lobby_error("ERROR_TOO_MANY_PLAYERS");
     }
 
+    lobby.update_current_handle();
+
     lobby.state = lobby_state::playing;
-    lobby.game_id = game_stats::get_next_game_id();
+    lobby.game_id = lobby.current_handle->api().get_next_game_id();
 
     lobby.broadcast_message(server_messages::game_started{ lobby.game_id });
 
     auto guard = logging::push_context(std::format("game {}", lobby.name));
 
-    lobby.update_current_handle();
     lobby.m_game = lobby.current_handle->api().create_game(lobby, *lobby.options);
 
     std::vector<int> user_ids;

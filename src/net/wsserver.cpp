@@ -2,7 +2,6 @@
 
 #include "tracking.h"
 #include "game_loader.h"
-#include "game_stats_db.h"
 #include "image_registry.h"
 
 #include "utils/json_serial.h"
@@ -113,11 +112,13 @@ namespace net {
                 }
             })
             .get("/games/:id", [this](auto *res, auto *req) {
-                if (auto id = utils::parse_string<int>(req->getParameter("id"))) {
-                    if (auto report = game_stats::get_game(*id)) {
+                if (auto game_id = utils::parse_string<int>(req->getParameter("id"))) {
+                    auto handle = game_loader::get_game_module_handle();
+                    std::string report = handle->api().get_game_report_json(*game_id);
+                    if (!report.empty()) {
                         res->writeHeader("Access-Control-Allow-Origin","*");
                         res->writeHeader("Content-Type", "application/json");
-                        res->end(json::to_string(*report));
+                        res->end(report);
                     } else {
                         res->writeStatus("404 Not Found");
                         res->writeHeader("Access-Control-Allow-Origin","*");

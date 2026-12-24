@@ -11,12 +11,13 @@ namespace game_stats {
 
     using namespace banggame;
 
-    static sql::sqlite3_connection s_connection;
+    static sql::sqlite3_view s_connection;
 
-    void init_stats(const std::string &db_file) {
+    void init_stats_db(db_handle db) {
+        if (!db) return;
+
         try {
-            s_connection.init(db_file);
-
+            s_connection.db = static_cast<sqlite3 *>(db);
             s_connection.exec_sql(R"SQL(
                 CREATE TABLE IF NOT EXISTS games(
                     game_id INTEGER PRIMARY KEY,
@@ -65,6 +66,8 @@ namespace game_stats {
     void save_game(const game_report &report) {
         if (!s_connection) return;
         try {
+            sql::sqlite3_lock lock{s_connection.db};
+            sql::sqlite3_transaction transaction{s_connection};
             {
                 auto stmt = s_connection.prepare(
                     "INSERT INTO games (game_id, lobby_name, started_at, ended_at, num_players, num_rounds, options) "
@@ -86,6 +89,8 @@ namespace game_stats {
                 stmt.bind(2, p);
                 stmt.step();
             }
+
+            transaction.commit();
         } catch (const sql::sql_error &error) {
             logging::error("SQL error: {}", error.what());
         }

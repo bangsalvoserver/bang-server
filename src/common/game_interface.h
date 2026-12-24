@@ -5,7 +5,6 @@
 // Everything that crosses it must be defined here: no exceptions, no host types, no game types.
 
 #include "game_interface_types.h"
-#include "game_report.h"
 
 namespace banggame {
 
@@ -27,8 +26,6 @@ namespace banggame {
         virtual void send_game_update(int user_id, std::string update) = 0;
 
         virtual void finish_game() = 0;
-
-        virtual void save_game_report(const game_report &report) const = 0;
     };
 
     struct game_options_interface {
@@ -54,7 +51,13 @@ namespace banggame {
         virtual game_result rejoin_user(int old_user_id, int new_user_id) = 0;
     };
 
+    struct game_module_config {
+        db_handle db;
+    };
+
     struct game_module_api {
+
+        void (*init_game_module)(const game_module_config &config);
 
         options_ptr (*deserialize_options)(std::string_view value);
 
@@ -63,9 +66,14 @@ namespace banggame {
         // cards of a deck already serialized as JSON, empty string if the deck does not exist
         std::string (*get_card_deck_json)(std::string_view deck);
 
+        int (*get_next_game_id)();
+
+        // game report serialized as JSON, empty string if the game does not exist
+        std::string (*get_game_report_json)(int game_id);
+
     };
     
-    inline constexpr uint32_t game_module_api_version = 4;
+    inline constexpr uint32_t game_module_api_version = 5;
 
     using game_module_api_ptr = const game_module_api *;
 

@@ -31,6 +31,11 @@ target_link_libraries(banglibs INTERFACE reflect)
 add_subdirectory(external/rapidjson)
 target_link_libraries(banglibs INTERFACE RapidJSON)
 
+# sqlite
+
+find_package(SQLite3 REQUIRED)
+target_link_libraries(banglibs INTERFACE SQLite::SQLite3)
+
 # server-only dependencies
 
 add_library(serverlibs INTERFACE)
@@ -44,11 +49,6 @@ target_link_libraries(serverlibs INTERFACE uwebsockets)
 
 find_package(cxxopts REQUIRED)
 target_link_libraries(serverlibs INTERFACE cxxopts::cxxopts)
-
-# sqlite
-
-find_package(SQLite3 REQUIRED)
-target_link_libraries(serverlibs INTERFACE SQLite::SQLite3)
 
 # libpng
 

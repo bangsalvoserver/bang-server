@@ -1,7 +1,6 @@
 #include "lobby.h"
 #include "manager.h"
 #include "messages.h"
-#include "game_stats_db.h"
 
 #include "utils/range_utils.h"
 #include "utils/random_element.h"
@@ -267,10 +266,6 @@ namespace banggame {
     void game_lobby::finish_game() {
         state = lobby_state::finished;
         m_mgr->broadcast_lobby_update(*this);
-    }
-
-    void game_lobby::save_game_report(const game_report &report) const {
-        game_stats::save_game(report);
     }
 
 }

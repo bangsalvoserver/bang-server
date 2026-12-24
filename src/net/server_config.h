@@ -5,6 +5,13 @@
 
 namespace banggame {
 
+    struct loader_config {
+        struct default_missing_fields{};
+
+        std::string games_lib_path;
+        std::string games_db_file;
+    };
+
     struct manager_config {
         struct default_missing_fields{};
         
@@ -44,9 +51,8 @@ namespace banggame {
         logging::level logging_level = logging::default_level;
     
         std::string tracking_file;
-        std::string games_db_file;
-        std::string games_lib_path;
 
+        loader_config loader;
         manager_config manager;
         net_options_t net;
     };

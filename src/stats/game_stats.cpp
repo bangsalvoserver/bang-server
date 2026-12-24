@@ -1,8 +1,7 @@
 #include "game_stats.h"
 
-#include "game_table.h"
-
-#include "game_options.h"
+#include "game/game_table.h"
+#include "game/game_options.h"
 
 #include "cards/bang_cards.h"
 #include "cards/filter_enums.h"

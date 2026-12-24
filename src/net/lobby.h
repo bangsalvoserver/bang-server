@@ -226,8 +226,6 @@ struct game_lobby : lobby_interface {
     void send_game_update(int user_id, std::string update) override;
 
     void finish_game() override;
-
-    void save_game_report(const game_report &report) const override;
 };
 
 using user_map = std::unordered_map<id_type, session_ptr>;

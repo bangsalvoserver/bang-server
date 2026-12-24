@@ -1,6 +1,8 @@
 #ifndef __GAME_LOADER_H__
 #define __GAME_LOADER_H__
 
+#include "server_config.h"
+
 #include "common/game_interface.h"
 
 #include <filesystem>
@@ -27,7 +29,7 @@ namespace game_loader {
 
     using handle_ptr = std::shared_ptr<const game_module_handle>;
 
-    void initialize_game_loader(const std::filesystem::path& path);
+    void initialize_game_loader(std::string_view program_path, const banggame::loader_config &config);
 
     void reload_game_module_handle();
 

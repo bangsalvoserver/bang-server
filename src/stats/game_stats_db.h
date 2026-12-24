@@ -1,11 +1,11 @@
 #ifndef __GAME_STATS_DB_H__
 #define __GAME_STATS_DB_H__
 
-#include "common/game_report.h"
+#include "game_stats.h"
 
 namespace game_stats {
 
-    void init_stats(const std::string &db_file);
+    void init_stats_db(banggame::db_handle db);
 
     int get_next_game_id();
 

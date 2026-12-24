@@ -11,6 +11,8 @@
 #include "effects/base/requests.h"
 #include "effects/base/death.h"
 
+#include "stats/game_stats_db.h"
+
 #include "play_verify.h"
 #include "possible_to_play.h"
 
@@ -179,7 +181,7 @@ namespace banggame {
             }
 
             if (is_game_over()) {
-                m_lobby.save_game_report(m_tracking.get_game_report(this, m_lobby));
+                game_stats::save_game(m_tracking.get_game_report(this, m_lobby));
                 m_lobby.finish_game();
             }
 

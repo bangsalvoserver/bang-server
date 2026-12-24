@@ -52,20 +52,11 @@ namespace logging {
         level local_level;
     };
 
-    class context_guard {
-    private:
-        bool moved = false;
-
-    public:
+    struct context_guard {
         context_guard() = default;
+        
         context_guard(const context_guard &) = delete;
-        context_guard(context_guard &&other) noexcept : moved{std::exchange(other.moved, true)} {}
-
         context_guard &operator = (const context_guard &) = delete;
-        context_guard &operator = (context_guard &&other) noexcept {
-            std::swap(moved, other.moved);
-            return *this;
-        }
 
         ~context_guard();
     };

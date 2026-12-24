@@ -80,15 +80,17 @@ The JSON file can set the network, manager, logging, database, and game-library 
 ```json
 {
   "logging_level": "status",
-  "tracking_file": "tracking.sqlite",
-  "games_db_file": "games.sqlite",
-  "games_lib_path": ".",
   "manager": {
     "propic_size": 512,
     "bot_names": ["Alice", "Bob"],
     "bot_propics": ["bot_propics/alice.png", "bot_propics/bob.png"],
     "disable_pings": false,
     "enable_cheats": false
+  },
+  "tracking_file": "tracking.sqlite",
+  "loader": {
+    "games_lib_path": ".",
+    "games_db_file": "games.sqlite"
   },
   "net": {
     "port": 47654,

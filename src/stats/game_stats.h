@@ -8,9 +8,6 @@
 
 #include "cards/card_defs.h"
 
-#include "common/game_report.h"
-#include "common/game_interface_types.h"
-
 namespace banggame {
 
     struct player_tracking {
@@ -44,6 +41,17 @@ namespace banggame {
         int elimination_order = 0;
         int died_on_round = 0;
         player_tracking stats;
+    };
+    
+    struct game_report {
+        int game_id = 0;
+        std::string lobby_name;
+        int64_t started_at = 0;
+        int64_t ended_at = 0;
+        int num_players = 0;
+        int num_rounds = 0;
+        json::raw_string options;
+        std::vector<json::raw_string> players;
     };
 
     class game_tracking {

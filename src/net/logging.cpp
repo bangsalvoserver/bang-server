@@ -27,9 +27,7 @@ namespace logging {
     }
 
     context_guard::~context_guard() {
-        if (!moved) {
-            get_log_context().pop_back();
-        }
+        get_log_context().pop_back();
     }
 
     extern "C" BANG_HOST_API bool check_logging_level(level local_level) {

@@ -19,6 +19,8 @@
 
 #include "common/logging.h"
 
+#include "utils/sqlite3_wrapper.h"
+
 namespace game_loader {
 
 #ifdef _WIN32
@@ -96,6 +98,8 @@ namespace game_loader {
     }
 
     static std::filesystem::path g_path;
+    static sql::sqlite3_connection g_games_db_connection;
+
     static std::atomic<handle_ptr> g_handle;
     static std::atomic<bool> g_reload;
 
@@ -132,12 +136,23 @@ namespace game_loader {
         logging::status("Loading game library {} ...", path.string());
         
         auto handle = std::make_shared<game_module_handle>(path);
+        handle->api().init_game_module({
+            .db = g_games_db_connection.db
+        });
         g_handle.store(handle, std::memory_order::release);
         return handle;
     }
 
-    void initialize_game_loader(const std::filesystem::path& path) {
-        g_path = path;
+    void initialize_game_loader(std::string_view program_path, const banggame::loader_config &config) {
+        if (config.games_lib_path.empty()) {
+            g_path = std::filesystem::path(program_path).parent_path();
+        } else {
+            g_path = config.games_lib_path;
+        }
+
+        if (!config.games_db_file.empty()) {
+            g_games_db_connection.init(config.games_db_file);
+        }
         initialize_handle();
     }
 

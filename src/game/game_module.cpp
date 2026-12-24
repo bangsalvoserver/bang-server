@@ -7,6 +7,8 @@
 #include "cards/bang_cards.h"
 #include "cards/card_serial.h"
 
+#include "stats/game_stats_db.h"
+
 #include "utils/enums.h"
 
 namespace banggame {
@@ -67,6 +69,10 @@ namespace banggame {
     extern "C" BANG_EXPORT game_module_api_ptr get_game_module_api() {
         static constexpr game_module_api api {
 
+            .init_game_module = [](const game_module_config &config) {
+                game_stats::init_stats_db(config.db);
+            },
+
             .deserialize_options = [](std::string_view value) -> options_ptr {
                 return std::make_unique<game_options_impl>(game_options::deserialize_json(value));
             },
@@ -81,6 +87,17 @@ namespace banggame {
                     if (!cards.empty()) {
                         return json::to_string(cards);
                     }
+                }
+                return {};
+            },
+
+            .get_next_game_id = []() -> int {
+                return game_stats::get_next_game_id();
+            },
+
+            .get_game_report_json = [](int game_id) -> std::string {
+                if (auto report = game_stats::get_game(game_id)) {
+                    return json::to_string(*report);
                 }
                 return {};
             }

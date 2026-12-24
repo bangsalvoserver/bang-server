@@ -6,7 +6,6 @@
 
 #include "manager.h"
 #include "tracking.h"
-#include "game_stats_db.h"
 #include "server_config.h"
 #include "game_loader.h"
 
@@ -77,16 +76,8 @@ int main(int argc, char **argv) {
         tracking::init_tracking(config.tracking_file);
     }
 
-    if (!config.games_db_file.empty()) {
-        game_stats::init_stats(config.games_db_file);
-    }
-
-    auto path = config.games_lib_path.empty()
-        ? std::filesystem::path(argv[0]).parent_path()
-        : std::filesystem::path(config.games_lib_path);
-
     try {
-        game_loader::initialize_game_loader(path);
+        game_loader::initialize_game_loader(argv[0], config.loader);
     } catch (const std::exception &error) {
         std::println(stderr, "Could not initialize game loader: {}", error.what());
         return 1;

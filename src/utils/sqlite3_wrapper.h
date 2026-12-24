@@ -27,12 +27,6 @@ namespace sql {
         sqlite3_string(const sqlite3_string &) = delete;
         sqlite3_string &operator = (const sqlite3_string &) = delete;
 
-        sqlite3_string(sqlite3_string &&other) noexcept : str{std::exchange(other.str, nullptr)} {}
-        sqlite3_string &operator = (sqlite3_string &&other) noexcept {
-            std::swap(str, other.str);
-            return *this;
-        }
-
         ~sqlite3_string() {
             if (str) {
                 sqlite3_free(str);
@@ -44,20 +38,10 @@ namespace sql {
         sqlite3 *db = nullptr;
         sqlite3_stmt *stmt = nullptr;
 
-        sqlite3_statement(sqlite3 *db): db{db} {}
+        sqlite3_statement(sqlite3 *db, sqlite3_stmt *stmt): db{db}, stmt{stmt} {}
 
         sqlite3_statement(const sqlite3_statement &) = delete;
         sqlite3_statement &operator = (const sqlite3_statement &) = delete;
-
-        sqlite3_statement(sqlite3_statement &&other) noexcept
-            : db{std::exchange(other.db, nullptr)}
-            , stmt{std::exchange(other.stmt, nullptr)} {}
-
-        sqlite3_statement &operator = (sqlite3_statement &&other) noexcept {
-            std::swap(db, other.db);
-            std::swap(stmt, other.stmt);
-            return *this;
-        }
 
         ~sqlite3_statement() {
             if (stmt) {
@@ -108,32 +92,11 @@ namespace sql {
         }
     };
 
-    struct sqlite3_connection {
+    struct sqlite3_view {
         sqlite3 *db = nullptr;
-
-        sqlite3_connection() = default;
-
-        sqlite3_connection(const sqlite3_connection &) = delete;
-        sqlite3_connection &operator = (const sqlite3_connection &) = delete;
-
-        sqlite3_connection(sqlite3_connection &&other) noexcept : db{std::exchange(other.db, nullptr)} {}
-        sqlite3_connection &operator = (sqlite3_connection &&other) noexcept {
-            std::swap(db, other.db);
-            return *this;
-        }
-
-        ~sqlite3_connection() {
-            if (db) {
-                sqlite3_close(db);
-            }
-        }
 
         explicit operator bool() const {
             return db != nullptr;
-        }
-
-        void init(const std::string &filename) {
-            throw_if_sqlite3_error(sqlite3_open(filename.c_str(), &db));
         }
 
         void exec_sql(const std::string &sql) {
@@ -149,9 +112,68 @@ namespace sql {
         }
 
         sqlite3_statement prepare(std::string_view sql) {
-            sqlite3_statement result{db};
-            throw_if_sqlite3_error(sqlite3_prepare_v2(db, sql.data(), sql.size(), &result.stmt, nullptr));
-            return result;
+            sqlite3_stmt *stmt = nullptr;
+            throw_if_sqlite3_error(sqlite3_prepare_v2(db, sql.data(), sql.size(), &stmt, nullptr));
+            return sqlite3_statement{db, stmt};
+        }
+    };
+
+    // holds the connection mutex (recursive), shared by every user of the connection
+    struct sqlite3_lock {
+        sqlite3_mutex *mutex;
+
+        explicit sqlite3_lock(sqlite3 *db): mutex{sqlite3_db_mutex(db)} {
+            sqlite3_mutex_enter(mutex);
+        }
+
+        sqlite3_lock(const sqlite3_lock &) = delete;
+        sqlite3_lock &operator = (const sqlite3_lock &) = delete;
+
+        ~sqlite3_lock() {
+            sqlite3_mutex_leave(mutex);
+        }
+    };
+
+    // rolls back on destruction unless committed
+    class sqlite3_transaction {
+    private:
+        sqlite3_view m_conn;
+        bool m_committed = false;
+
+    public:
+        explicit sqlite3_transaction(sqlite3_view conn): m_conn{conn} {
+            m_conn.exec_sql("BEGIN IMMEDIATE");
+        }
+
+        sqlite3_transaction(const sqlite3_transaction &) = delete;
+        sqlite3_transaction &operator = (const sqlite3_transaction &) = delete;
+
+        void commit() {
+            m_conn.exec_sql("COMMIT");
+            m_committed = true;
+        }
+
+        ~sqlite3_transaction() {
+            if (!m_committed) {
+                sqlite3_exec(m_conn.db, "ROLLBACK", nullptr, nullptr, nullptr);
+            }
+        }
+    };
+
+    struct sqlite3_connection : sqlite3_view {
+        sqlite3_connection() = default;
+
+        sqlite3_connection(const sqlite3_connection &) = delete;
+        sqlite3_connection &operator = (const sqlite3_connection &) = delete;
+
+        void init(const std::string &filename) {
+            throw_if_sqlite3_error(sqlite3_open(filename.c_str(), &db));
+        }
+
+        ~sqlite3_connection() {
+            if (db) {
+                sqlite3_close(db);
+            }
         }
     };
 }

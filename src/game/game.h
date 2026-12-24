@@ -2,9 +2,10 @@
 #define __GAME_H__
 
 #include "game_table.h"
-#include "game_stats.h"
 
 #include "common/game_interface.h"
+
+#include "stats/game_stats.h"
 
 namespace banggame {
 

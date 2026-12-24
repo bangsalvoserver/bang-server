@@ -14,6 +14,8 @@ namespace banggame {
     using options_ptr = std::unique_ptr<game_options_interface>;
 
     using string_span = std::span<const std::string>;
+
+    using db_handle = void *;
     
     struct game_failure {
         enum class kind {

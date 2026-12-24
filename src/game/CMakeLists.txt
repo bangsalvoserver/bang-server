@@ -8,7 +8,6 @@ target_sources(banggame PRIVATE
     game_module.cpp
     game_net.cpp
     game_options.cpp
-    game_stats.cpp
     game_table.cpp
     give_card.cpp
     disabler_map.cpp
