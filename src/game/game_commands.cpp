@@ -70,7 +70,7 @@ namespace banggame {
 
         m_lobby.add_game_command("seed", "GET_RNG_SEED_DESCRIPTION", false,
             game_command([](game *self, int user_id) -> game_result {
-                self->m_lobby.send_server_message(user_id, "GAME_SEED", { std::format("{}", self->rng_seed) });
+                self->m_lobby.send_server_message(user_id, "GAME_SEED", { std::format("{}", self->rng_seed) }, true);
                 return {};
             })
         );
