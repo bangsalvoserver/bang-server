@@ -80,8 +80,11 @@ namespace banggame {
             })
         });
 
-        m_commands.push_back({ "game-id", "GAME_ID_DESCRIPTION", command_permissions::lobby_in_game,
+        m_commands.push_back({ "game-id", "GAME_ID_DESCRIPTION", command_permissions::lobby_finished,
             make_command([&](int user_id) {
+                if (game_id == 0) {
+                    throw lobby_error("ERROR_NO_GAME_REPORT");
+                }
                 send_server_message(user_id, "GAME_ID", {std::format("{}", game_id)}, true);
             })
         });

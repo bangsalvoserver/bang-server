@@ -303,8 +303,12 @@ void game_manager::handle_join_lobby(session_ptr session, game_lobby &lobby) {
     }
     
     if (lobby.m_game) {
-        send_message(session->client, server_messages::game_started{ lobby.game_id });
+        send_message(session->client, server_messages::game_started{});
         lobby.check_result(lobby.m_game->rejoin_user(0, new_user.user_id));
+    }
+
+    if (lobby.game_id != 0) {
+        send_message(session->client, server_messages::game_ended{ lobby.game_id });
     }
 
     broadcast_lobby_update(lobby);
@@ -489,6 +493,7 @@ void game_manager::handle_message(client_messages::lobby_return &&args, session_
 
     lobby.bots.clear();
     lobby.m_game.reset();
+    lobby.game_id = 0;
 
     lobby.update_current_handle();
 
@@ -555,9 +560,7 @@ void game_manager::handle_message(client_messages::game_start &&args, session_pt
     lobby.update_current_handle();
 
     lobby.state = lobby_state::playing;
-    lobby.game_id = lobby.current_handle->api().get_next_game_id();
-
-    lobby.broadcast_message(server_messages::game_started{ lobby.game_id });
+    lobby.broadcast_message(server_messages::game_started{});
 
     auto guard = logging::push_context(std::format("game {}", lobby.name));
 

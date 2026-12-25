@@ -7,9 +7,7 @@ namespace game_stats {
 
     void init_stats_db(banggame::db_handle db);
 
-    int get_next_game_id();
-
-    void save_game(const banggame::game_report &report);
+    int save_game(const banggame::game_report &report);
 
     std::optional<banggame::game_report> get_game(int game_id);
 

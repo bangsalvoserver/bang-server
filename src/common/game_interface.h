@@ -15,7 +15,6 @@ namespace banggame {
         virtual ~lobby_interface() = default;
 
         virtual std::string_view get_lobby_name() const = 0;
-        virtual int get_game_id() const = 0;
 
         virtual std::string get_username(int user_id) const = 0;
         virtual std::span<const int> get_user_ids() const = 0;
@@ -25,7 +24,7 @@ namespace banggame {
         virtual void send_server_message(int user_id, std::string message, std::vector<std::string> args = {}, bool translated = false) = 0;
         virtual void send_game_update(int user_id, std::string update) = 0;
 
-        virtual void finish_game() = 0;
+        virtual void finish_game(int game_id) = 0;
     };
 
     struct game_options_interface {
@@ -66,14 +65,12 @@ namespace banggame {
         // cards of a deck already serialized as JSON, empty string if the deck does not exist
         std::string (*get_card_deck_json)(std::string_view deck);
 
-        int (*get_next_game_id)();
-
         // game report serialized as JSON, empty string if the game does not exist
         std::string (*get_game_report_json)(int game_id);
 
     };
     
-    inline constexpr uint32_t game_module_api_version = 5;
+    inline constexpr uint32_t game_module_api_version = 6;
 
     using game_module_api_ptr = const game_module_api *;
 

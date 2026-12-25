@@ -263,8 +263,10 @@ namespace banggame {
         m_mgr->send_message(find_user(user_id).session->client, server_messages::game_update{ std::move(update) });
     }
 
-    void game_lobby::finish_game() {
+    void game_lobby::finish_game(int game_id) {
+        this->game_id = game_id;
         state = lobby_state::finished;
+        broadcast_message(server_messages::game_ended{ game_id });
         m_mgr->broadcast_lobby_update(*this);
     }
 

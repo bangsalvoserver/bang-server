@@ -216,7 +216,6 @@ struct game_lobby : lobby_interface {
 
     // lobby_interface
     std::string_view get_lobby_name() const override { return name; }
-    int get_game_id() const override { return game_id; }
 
     std::span<const int> get_user_ids() const override { return connected_user_ids; }
     std::string get_username(int user_id) const override;
@@ -225,7 +224,7 @@ struct game_lobby : lobby_interface {
     
     void send_game_update(int user_id, std::string update) override;
 
-    void finish_game() override;
+    void finish_game(int game_id) override;
 };
 
 using user_map = std::unordered_map<id_type, session_ptr>;

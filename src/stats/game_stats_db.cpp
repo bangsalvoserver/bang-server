@@ -48,32 +48,30 @@ namespace game_stats {
         }
     }
 
-    int get_next_game_id() {
-        if (!s_connection) return 0;
-        try {
-            auto stmt = s_connection.prepare(
-                "UPDATE next_game_id SET value = value + 1 WHERE id = 0 RETURNING value"
-            );
-            if (stmt.step()) {
-                return stmt.column_int(0);
-            }
-        } catch (const sql::sql_error &error) {
-            logging::error("SQL error: {}", error.what());
+    static int get_next_game_id() {
+        auto stmt = s_connection.prepare(
+            "UPDATE next_game_id SET value = value + 1 WHERE id = 0 RETURNING value"
+        );
+        if (stmt.step()) {
+            return stmt.column_int(0);
         }
         return 0;
     }
 
-    void save_game(const game_report &report) {
-        if (!s_connection) return;
+    int save_game(const game_report &report) {
+        if (!s_connection) return 0;
         try {
             sql::sqlite3_lock lock{s_connection.db};
             sql::sqlite3_transaction transaction{s_connection};
+
+            int game_id = get_next_game_id();
+
             {
                 auto stmt = s_connection.prepare(
                     "INSERT INTO games (game_id, lobby_name, started_at, ended_at, num_players, num_rounds, options) "
                     "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)"
                 );
-                stmt.bind(1, report.game_id);
+                stmt.bind(1, game_id);
                 stmt.bind(2, report.lobby_name);
                 stmt.bind(3, report.started_at);
                 stmt.bind(4, report.ended_at);
@@ -85,14 +83,17 @@ namespace game_stats {
 
             for (const json::raw_string &p : report.players) {
                 auto stmt = s_connection.prepare("INSERT INTO game_players (game_id, player_report) VALUES (?1, ?2)");
-                stmt.bind(1, report.game_id);
+                stmt.bind(1, game_id);
                 stmt.bind(2, p);
                 stmt.step();
             }
 
             transaction.commit();
+            
+            return game_id;
         } catch (const sql::sql_error &error) {
             logging::error("SQL error: {}", error.what());
+            return 0;
         }
     }
 

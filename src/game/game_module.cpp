@@ -91,10 +91,6 @@ namespace banggame {
                 return {};
             },
 
-            .get_next_game_id = []() -> int {
-                return game_stats::get_next_game_id();
-            },
-
             .get_game_report_json = [](int game_id) -> std::string {
                 if (auto report = game_stats::get_game(game_id)) {
                     return json::to_string(*report);

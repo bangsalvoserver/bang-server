@@ -181,8 +181,8 @@ namespace banggame {
             }
 
             if (is_game_over()) {
-                game_stats::save_game(m_tracking.get_game_report(this, m_lobby));
-                m_lobby.finish_game();
+                int game_id = game_stats::save_game(m_tracking.get_game_report(this, m_lobby));
+                m_lobby.finish_game(game_id);
             }
 
             return {};

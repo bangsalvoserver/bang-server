@@ -184,7 +184,9 @@ namespace banggame {
             json::raw_string update;
         };
 
-        struct game_started {
+        struct game_started {};
+
+        struct game_ended {
             int game_id;
         };
     }
@@ -202,7 +204,8 @@ namespace banggame {
         server_messages::lobby_chat,
         server_messages::lobby_chat_history,
         server_messages::game_update,
-        server_messages::game_started
+        server_messages::game_started,
+        server_messages::game_ended
     >;
     
     std::string serialize_message(const server_message &message);
