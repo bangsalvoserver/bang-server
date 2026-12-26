@@ -40,7 +40,7 @@ namespace banggame {
         bool won = false;
         int elimination_order = 0;
         int died_on_round = 0;
-        player_tracking stats;
+        json::raw_string stats;
     };
     
     struct game_report {
@@ -51,7 +51,7 @@ namespace banggame {
         int num_players = 0;
         int num_rounds = 0;
         json::raw_string options;
-        std::vector<json::raw_string> players;
+        std::vector<player_game_report> players;
     };
 
     class game_tracking {

@@ -119,7 +119,7 @@ namespace banggame {
                 entry.character = std::string(character->name);
             }
             if (auto it = m_stats.find(p); it != m_stats.end()) {
-                entry.stats = it->second;
+                entry.stats = json::to_string(it->second);
             }
             if (auto it = m_elimination_order.find(p); it != m_elimination_order.end()) {
                 entry.elimination_order = it->second;
@@ -127,7 +127,7 @@ namespace banggame {
             if (auto it = m_died_on_round.find(p); it != m_died_on_round.end()) {
                 entry.died_on_round = it->second;
             }
-            report.players.push_back(json::to_string(entry));
+            report.players.push_back(std::move(entry));
         }
 
         return report;
