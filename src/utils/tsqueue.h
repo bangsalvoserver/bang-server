@@ -48,9 +48,9 @@ namespace utils {
 
         template<typename Rep, typename Period>
         std::optional<T> wait(std::chrono::duration<Rep, Period> rel_time) {
-            std::scoped_lock lock{m_mutex};
+            std::unique_lock lock{m_mutex};
             std::optional<T> result;
-            if (m_cv.wait(lock, [&]{ return !m_queue.empty(); })) {
+            if (m_cv.wait_for(lock, rel_time, [&]{ return !m_queue.empty(); })) {
                 result = std::move(m_queue.front());
                 m_queue.pop_front();
             }
