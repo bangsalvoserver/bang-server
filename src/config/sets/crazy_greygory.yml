@@ -3,7 +3,7 @@ character:
     image: 06_greygorydeck
     responses:
       - can_play_card
-      - greygory_deck(true)
+      - reapply_equip
     equip:
       - greygory_deck(true)
     tags:

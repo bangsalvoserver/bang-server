@@ -315,7 +315,6 @@ namespace banggame {
         m_game->queue_action([this]{
             m_game->call_event(event_type::pre_turn_start{ this });
             m_game->queue_request<request_predraw>(this);
-            m_game->queue_request<request_character_modifier>(this);
         }, -30);
 
         m_game->queue_action([this]{
@@ -368,17 +367,6 @@ namespace banggame {
         }
     }
 
-    void player::remove_characters(size_t start_index) {
-        if (start_index < m_characters.size()) {
-            card_list cards{m_characters.begin() + start_index, m_characters.end()};
-
-            for (card_ptr target_card : cards) {
-                disable_equip(target_card);
-            }
-            m_game->remove_cards(std::move(cards));
-        }
-    }
-
     void player::set_character(card_ptr target_card) {
         if (target_card->pocket == pocket_type::player_character && target_card->owner != this) {
             throw game_error("cannot move character card from one player to another");
@@ -388,7 +376,6 @@ namespace banggame {
         
         if (target_card->pocket == pocket_type::none) {
             if (old_character) {
-                remove_characters(1);
                 disable_equip(old_character);
 
                 old_character->exchange_with(target_card);
@@ -398,7 +385,8 @@ namespace banggame {
             }
         } else {
             if (old_character) {
-                remove_characters();
+                disable_equip(old_character);
+                m_game->remove_cards({ old_character });
                 old_character->owner = this;
             }
             target_card->move_to(pocket_type::player_character, this, card_visibility::shown);

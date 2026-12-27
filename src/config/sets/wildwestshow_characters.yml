@@ -22,7 +22,7 @@ character:
     image: 06_greygorydeck
     responses:
       - can_play_card
-      - greygory_deck
+      - reapply_equip
     equip:
       - greygory_deck
   - name: JOHN_PAIN

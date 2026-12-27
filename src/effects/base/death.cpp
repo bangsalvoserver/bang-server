@@ -62,15 +62,13 @@ namespace banggame {
             }
 
             if (!target->alive()) {
-                target->m_game->add_disabler({ target->get_character(), 90 }, [=](const_card_ptr c) {
+                card_ptr character = target->get_character();
+
+                target->m_game->add_disabler({ character, 90 }, [=](const_card_ptr c) {
                     return c->pocket == pocket_type::player_character && c->owner == target;
                 });
 
-                for (card_ptr character : target->m_characters) {
-                    target->disable_equip(character);
-                }
-                target->m_game->remove_cards({ target->m_characters.begin() + 1, target->m_characters.end() });
-
+                target->disable_equip(character);
                 target->reveal_role();
 
                 bot_suggestion::on_role_revealed(target);

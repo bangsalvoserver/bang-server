@@ -53,16 +53,6 @@ namespace banggame {
         }
     }
 
-    void request_character_modifier::on_update() {
-        if (target->alive() && target->m_game->m_playing == target) {
-            if (!target->m_game->call_event(event_type::check_character_modifier{ target, handlers })) {
-                pop_request();
-            }
-        } else {
-            pop_request();
-        }
-    }
-
     void request_discard::on_update() {
         if (!target->alive()) {
             pop_request();

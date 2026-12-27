@@ -96,12 +96,6 @@ namespace banggame::event_type {
         player_ptr origin;
         card_ptr origin_card;
     };
-
-    struct check_character_modifier {
-        using result_type = bool;
-        player_ptr origin;
-        nullable_ref<card_set> handlers;
-    };
     
     struct check_revivers {
         player_ptr origin;
