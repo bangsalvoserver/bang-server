@@ -12,7 +12,7 @@
 namespace banggame {
 	
     static auto get_possible_cards(card_ptr origin_card, player_ptr origin, bool allow_expansions) {
-        return origin->m_game->m_characters | rv::filter([=](card_ptr c) {
+        return origin->m_game->m_all_characters | rv::filter([=](card_ptr c) {
             return c->pocket == pocket_type::none
                 && c->owner == nullptr
                 && c->name != origin_card->name

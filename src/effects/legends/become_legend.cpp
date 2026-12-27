@@ -45,7 +45,7 @@ namespace banggame {
         card_ptr legend_character = find_legend_character(old_character);
 
         if (!old_character->expansion.empty()) {
-            if (card_ptr base_character = get_single_element(origin_card->m_game->m_characters
+            if (card_ptr base_character = get_single_element(origin_card->m_game->m_all_characters
                 | rv::filter([character_name = get_base_character_name(legend_character)](card_ptr target_card) {
                     return target_card->pocket == pocket_type::none && target_card->owner == nullptr
                         && target_card->name == character_name;

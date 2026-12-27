@@ -27,7 +27,7 @@ namespace banggame {
 
         player_list m_players;
 
-        card_list m_characters;
+        card_list m_all_characters;
         card_list m_legends;
         
         card_list m_deck;

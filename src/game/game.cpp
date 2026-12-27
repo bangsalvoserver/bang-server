@@ -522,15 +522,15 @@ namespace banggame {
             return !m_options.only_base_characters
                 || c.expansion.empty()
                 || c.has_tag(tag_type::force_allow);
-        }), pocket_type::none, &m_characters)) {
-            shuffle_cards_and_ids(m_characters);
+        }), pocket_type::none, &m_all_characters)) {
+            shuffle_cards_and_ids(m_all_characters);
         }
         
         add_update(make_preload_assets_update(this));
 
         if (!call_event(event_type::on_assign_characters{ m_first_player })) {
             if (m_options.all_characters) {
-                add_cards_to(m_characters, pocket_type::selection, nullptr, card_visibility::shown);
+                add_cards_to(m_all_characters, pocket_type::selection, nullptr, card_visibility::shown);
                 for (player_ptr p : range_alive_players(m_first_player)) {
                     queue_request<request_characterchoice>(p);
                 }
@@ -538,8 +538,8 @@ namespace banggame {
                     remove_cards(m_selection);
                 }, 190);
             } else {
-                auto character_it = m_characters.begin();
-                int max_character_choice = m_characters.size() / num_alive();
+                auto character_it = m_all_characters.begin();
+                int max_character_choice = m_all_characters.size() / num_alive();
                 for (player_ptr p : range_alive_players(m_first_player)) {
                     if (m_options.character_choice > 1) {
                         card_list characters;

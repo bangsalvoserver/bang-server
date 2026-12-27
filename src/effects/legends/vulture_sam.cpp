@@ -12,7 +12,7 @@ namespace banggame {
 
     static card_ptr find_base_character(card_ptr origin_card) {
         std::string_view character_name = get_base_character_name(origin_card);
-        for (card_ptr c : origin_card->m_game->m_characters) {
+        for (card_ptr c : origin_card->m_game->m_all_characters) {
             if (c->name == character_name) {
                 if (c->pocket != pocket_type::none) {
                     // handle potential edge case with vera custer:
