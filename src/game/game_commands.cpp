@@ -63,7 +63,10 @@ namespace banggame {
                     }
                 }
 
+                origin->m_game->clear_request_status();
                 origin->add_gold(amount);
+                origin->m_game->commit_updates();
+                
                 return {};
             })
         );
