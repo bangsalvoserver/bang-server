@@ -183,6 +183,8 @@ namespace banggame {
     }
 
     void revive_character(player_ptr target) {
-        target->m_game->remove_disabler({ target->get_character(), 90 });
+        card_ptr character = target->get_character();
+        target->enable_equip(character);
+        target->m_game->remove_disabler({ character, 90 });
     }
 }

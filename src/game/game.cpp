@@ -553,8 +553,12 @@ namespace banggame {
                     } else {
                         card_ptr target_card = *character_it++;
                         add_log("LOG_CHARACTER_CHOICE", p, target_card);
-                        p->set_character(target_card);
-                        p->set_hp(p->get_character_max_hp(), true);
+                        add_cards_to({ target_card }, pocket_type::player_character, p, card_visibility::shown);
+                        queue_action([=]{
+                            p->m_max_hp = p->get_character_max_hp();
+                            p->set_hp(p->m_max_hp, true);
+                            p->enable_equip(target_card);
+                        }, 200);
                     }
                 }
             }
