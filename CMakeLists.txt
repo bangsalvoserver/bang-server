@@ -15,6 +15,10 @@ if(WIN32)
         link_libraries(stdc++exp)
     endif()
     add_compile_definitions(_WIN32_WINNT=0x0601)
+else()
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        add_compile_options(-fno-gnu-unique)
+    endif()
 endif()
 
 # common dependencies
