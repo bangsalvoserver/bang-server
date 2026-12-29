@@ -26,6 +26,7 @@ namespace banggame {
         animation_duration deck_shuffle;
         animation_duration flip_card;
         animation_duration tap_card;
+        animation_duration fade_card;
         animation_duration flash_card;
         animation_duration short_pause;
         animation_duration move_player;

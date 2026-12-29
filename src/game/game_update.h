@@ -103,10 +103,12 @@ namespace banggame {
             card_backface_list card_ids;
             pocket_type pocket;
             nullable_player player;
+            animation_duration duration = durations.fade_card;
         };
 
         struct remove_cards {
             card_list cards;
+            animation_duration duration = durations.fade_card;
         };
 
         struct move_card {

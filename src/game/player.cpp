@@ -381,7 +381,7 @@ namespace banggame {
                 old_character->exchange_with(target_card);
                 old_character->owner = this;
             } else {
-                m_game->add_cards_to({ target_card }, pocket_type::player_character, this, card_visibility::shown);
+                m_game->add_cards_to({ target_card }, pocket_type::player_character, this, card_visibility::shown, true);
             }
         } else {
             if (old_character) {

@@ -76,17 +76,26 @@ namespace json {
     };
 
     template<typename Context> struct serializer<banggame::card_backface_list, Context> {
+        struct card_frontface {
+            int id;
+            int order;
+        };
+
         struct card_backface {
             int id;
             banggame::card_deck_type deck;
         };
 
         static void write(const banggame::card_backface_list &value, string_writer &writer, const Context &ctx) {
-            auto to_card_backface = [](banggame::const_card_ptr card) {
-                return card_backface{ card->id, card->deck };
-            };
-
-            serialize(value.cards | rv::transform(to_card_backface), writer, ctx);
+            writer.StartArray();
+            for (banggame::const_card_ptr target_card : value.cards) {
+                if (target_card->get_visibility() == banggame::card_visibility::shown) {
+                    serialize(card_frontface{ target_card->id, target_card->order }, writer, ctx);
+                } else {
+                    serialize(card_backface{ target_card->id, target_card->deck }, writer, ctx);
+                }
+            }
+            writer.EndArray();
         }
     };
 

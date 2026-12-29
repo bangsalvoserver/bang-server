@@ -51,7 +51,7 @@ namespace banggame {
         }
     }
 
-    void game_table::remove_cards(card_list cards) {
+    void game_table::remove_cards(card_list cards, bool instant) {
         if (!cards.empty()) {
             for (card_ptr target_card : cards) {
                 auto &pocket = get_pocket(target_card->pocket, target_card->owner);
@@ -62,13 +62,18 @@ namespace banggame {
                 target_card->owner = nullptr;
                 target_card->flags.clear();
             }
-            add_update(game_updates::remove_cards{ std::move(cards) });
+            add_update(game_updates::remove_cards{ std::move(cards), instant ? 0ms : durations.fade_card });
         }
     }
 
     void game_table::add_cards_to(card_list cards, pocket_type pocket, player_ptr owner, card_visibility visibility, bool instant) {
         if (!cards.empty()) {
-            add_update(game_updates::add_cards{ cards, pocket, owner });
+            if (!owner || visibility == card_visibility::shown) {
+                for (card_ptr target_card : cards) {
+                    target_card->visibility = player_set::excludes();
+                }
+            }
+            add_update(game_updates::add_cards{ cards, pocket, owner, instant ? 0ms : durations.fade_card });
 
             auto &pile = get_pocket(pocket, owner);
             for (card_ptr target_card : cards) {

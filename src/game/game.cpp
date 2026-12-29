@@ -222,7 +222,7 @@ namespace banggame {
         auto add_cards = [&](pocket_type pocket, player_ptr owner = nullptr) {
             auto &range = get_pocket(pocket, owner);
             if (!range.empty()) {
-                yield_update(game_updates::add_cards{ range, pocket, owner });
+                yield_update(game_updates::add_cards{ range, pocket, owner, 0ms });
             }
             for (card_ptr c : range) {
                 if (c->get_visibility() == card_visibility::shown) {
@@ -434,14 +434,14 @@ namespace banggame {
         };
 
         if (add_cards(bang_cards.button_row, pocket_type::button_row)) {
-            add_update(game_updates::add_cards{ m_button_row, pocket_type::button_row });
+            add_update(game_updates::add_cards{ m_button_row, pocket_type::button_row, nullptr, 0ms });
             for (card_ptr c : m_button_row) {
                 c->set_visibility(card_visibility::shown, nullptr, true);
             }
         }
 
         if (add_cards(bang_cards.hidden, pocket_type::hidden_deck)) {
-            add_update(game_updates::add_cards{ m_hidden_deck, pocket_type::hidden_deck });
+            add_update(game_updates::add_cards{ m_hidden_deck, pocket_type::hidden_deck, nullptr, 0ms });
             for (card_ptr c : m_hidden_deck) {
                 c->set_visibility(card_visibility::shown, nullptr, true);
             }
@@ -449,22 +449,22 @@ namespace banggame {
 
         if (add_cards(bang_cards.deck, pocket_type::main_deck)) {
             shuffle_cards_and_ids(m_deck);
-            add_update(game_updates::add_cards{ m_deck, pocket_type::main_deck });
+            add_update(game_updates::add_cards{ m_deck, pocket_type::main_deck, nullptr, 0ms });
         }
 
         if (add_cards(bang_cards.goldrush, pocket_type::shop_deck)) {
             shuffle_cards_and_ids(m_shop_deck);
-            add_update(game_updates::add_cards{ m_shop_deck, pocket_type::shop_deck });
+            add_update(game_updates::add_cards{ m_shop_deck, pocket_type::shop_deck, nullptr, 0ms });
         }
 
         if (add_cards(bang_cards.train, pocket_type::train_deck)) {
             shuffle_cards_and_ids(m_train_deck);
-            add_update(game_updates::add_cards{ m_train_deck, pocket_type::train_deck });
+            add_update(game_updates::add_cards{ m_train_deck, pocket_type::train_deck, nullptr, 0ms });
         }
 
         if (add_cards(bang_cards.feats, pocket_type::feats_deck)) {
             shuffle_cards_and_ids(m_feats_deck);
-            add_update(game_updates::add_cards{ m_feats_deck, pocket_type::feats_deck });
+            add_update(game_updates::add_cards{ m_feats_deck, pocket_type::feats_deck, nullptr, 0ms });
         }
         
         player_role roles[] = {
@@ -504,13 +504,13 @@ namespace banggame {
             if (range.size() > m_options.scenario_deck_size) {
                 m_scenario_deck.erase(range.begin() + m_options.scenario_deck_size, range.end());
             }
-            add_update(game_updates::add_cards{ m_scenario_deck, pocket_type::scenario_deck });
+            add_update(game_updates::add_cards{ m_scenario_deck, pocket_type::scenario_deck, nullptr, 0ms });
         }
 
         if (add_cards(bang_cards.wildwestshow, pocket_type::wws_scenario_deck)) {
             auto range = rn::stable_partition(m_wws_scenario_deck, is_last_scenario_card);
             shuffle_cards_and_ids({ range.begin(), range.end() });
-            add_update(game_updates::add_cards{ m_wws_scenario_deck, pocket_type::wws_scenario_deck });
+            add_update(game_updates::add_cards{ m_wws_scenario_deck, pocket_type::wws_scenario_deck, nullptr, 0ms });
         }
 
         add_cards(bang_cards.stations, pocket_type::none, &m_stations_deck);
@@ -530,7 +530,7 @@ namespace banggame {
 
         if (!call_event(event_type::on_assign_characters{ m_first_player })) {
             if (m_options.all_characters) {
-                add_cards_to(m_all_characters, pocket_type::selection, nullptr, card_visibility::shown);
+                add_cards_to(m_all_characters, pocket_type::selection, nullptr, card_visibility::shown, true);
                 for (player_ptr p : range_alive_players(m_first_player)) {
                     queue_request<request_characterchoice>(p);
                 }
@@ -548,12 +548,12 @@ namespace banggame {
                             characters.push_back(*character_it++);
                         }
 
-                        add_cards_to(std::move(characters), pocket_type::player_hand, p, card_visibility::show_owner);
+                        add_cards_to(std::move(characters), pocket_type::player_hand, p, card_visibility::show_owner, true);
                         queue_request<request_characterchoice>(p);
                     } else {
                         card_ptr target_card = *character_it++;
                         add_log("LOG_CHARACTER_CHOICE", p, target_card);
-                        add_cards_to({ target_card }, pocket_type::player_character, p, card_visibility::shown);
+                        add_cards_to({ target_card }, pocket_type::player_character, p, card_visibility::shown, true);
                         queue_action([=]{
                             p->m_max_hp = p->get_character_max_hp();
                             p->set_hp(p->m_max_hp, true);

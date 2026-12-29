@@ -19,7 +19,7 @@ namespace banggame {
 
             for (player_ptr p : first_player->m_game->range_alive_players(first_player)) {
                 p->set_character(first_player->m_game->add_card(*target_card));
-                p->set_hp(p->get_character_max_hp(), true);
+                p->set_hp(p->get_character_max_hp());
             }
 
             return true;

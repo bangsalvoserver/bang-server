@@ -72,8 +72,8 @@ namespace banggame {
             return m_players;
         }
 
-        void remove_cards(card_list cards);
-        void add_cards_to(card_list cards, pocket_type pocket, player_ptr owner = nullptr, card_visibility visibility = card_visibility::hidden, bool instant = true);
+        void remove_cards(card_list cards, bool instant = false);
+        void add_cards_to(card_list cards, pocket_type pocket, player_ptr owner = nullptr, card_visibility visibility = card_visibility::hidden, bool instant = false);
 
         card_ptr find_card(int card_id) const override;
         player_ptr find_player(int player_id) const override;

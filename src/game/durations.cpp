@@ -12,6 +12,7 @@ namespace banggame {
         .deck_shuffle =    1333ms,
         .flip_card =       167ms,
         .tap_card =        167ms,
+        .fade_card =       200ms,
         .flash_card =      167ms,
         .short_pause =     333ms,
         .move_player =     1000ms,
