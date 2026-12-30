@@ -1,6 +1,6 @@
 character:
-  - name: GREYGORY_DECK
-    image: 06_greygorydeck
+  - name: CRAZY_GREYGORY
+    image: 30_crazygreygory
     responses:
       - can_play_card
       - reapply_equip
