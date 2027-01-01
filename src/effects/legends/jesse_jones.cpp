@@ -39,6 +39,10 @@ namespace banggame {
             }
         }
 
+        int evaluate_pick(card_ptr target_card) const override {
+            return bot_suggestion::evaluate_target_hand_card(target, target_card);
+        }
+
         bool can_pick(card_ptr target_card) const override {
             return target_card->pocket == pocket_type::player_hand && target_card->owner == origin;
         }

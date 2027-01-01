@@ -413,6 +413,33 @@ namespace banggame::bot_suggestion {
         }
     }
 
+    int evaluate_target_hand_card(const_player_ptr origin, const_card_ptr target_card) {
+        player_ptr target = target_card->owner;
+
+        switch (get_alignment(origin, target)) {
+        case player_alignment::enemy:
+        case player_alignment::maybe_enemy:
+            if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
+                return -2;
+            }
+            if (auto value = target_card->get_tag_value(tag_type::strong)) {
+                return 8 + *value;
+            }
+            if (auto value = target_card->get_tag_value(tag_type::missedlike)) {
+                return 5 + *value;
+            }
+            if (auto value = target_card->get_tag_value(tag_type::healing)) {
+                return 3 + *value;
+            }
+            return 2;
+        case player_alignment::friendly:
+            return -6;
+        case player_alignment::neutral:
+        default:
+            return -1;
+        }
+    }
+
     int evaluate_draw_card(const_player_ptr origin, const_card_ptr target_card) {
         if (!origin->is_ghost()) {
             if (origin->m_game->num_alive() <= 2 && target_card->has_tag(tag_type::beer)) {
