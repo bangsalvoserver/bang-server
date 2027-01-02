@@ -126,6 +126,7 @@ goldrush:
       - rum
     tags:
       - buy_cost(3)
+      - healing
   - name: GOLD_PAN
     image: 04_setaccio
     color: black

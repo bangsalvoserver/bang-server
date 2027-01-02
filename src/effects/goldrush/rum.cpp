@@ -48,6 +48,15 @@ namespace banggame {
         }
 
         int evaluate_redraw(card_ptr target_card, player_ptr owner) const override {
+            if (bot_suggestion::is_friendly(bot_suggestion::get_alignment(owner, target))) {
+                card_suit mod = target->m_game->call_event(event_type::get_suit_modifier{});
+                if (mod == card_suit::none) {
+                    int max_heal = std::min(3, target->m_max_hp - target->m_hp);
+                    if (count_suits() < max_heal) {
+                        return 5;
+                    }
+                }
+            }
             return -5;
         }
 
@@ -75,10 +84,15 @@ namespace banggame {
     }
 
     int effect_rum::evaluate(card_ptr origin_card, player_ptr origin) const {
-        if (origin->m_max_hp - origin->m_hp < 2) {
-            return -5;
+        card_suit mod = origin->m_game->call_event(event_type::get_suit_modifier{});
+        if (mod == card_suit::none) {
+            if (origin->m_max_hp - origin->m_hp >= 2) {
+                return 5;
+            }
+        } else if (origin->m_hp <= 1) {
+            return 0;
         }
-        return 0;
+        return -5;
     }
 
     void effect_rum::on_play(card_ptr origin_card, player_ptr origin) const {
